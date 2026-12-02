@@ -168,12 +168,12 @@ class JWT {
         }
 
         if ($payload && isset($payload['exp'])) {
-            $expiresAt = date('Y-m-d H:i:s', (int)$payload['exp']);
+            $expiresAt = gmdate('Y-m-d H:i:s', (int)$payload['exp']);
             $userId = $userId ?? ($payload['sub'] ?? null);
             $type = $payload['type'] ?? 'access';
         } else {
-            // If token cannot be decoded or has no exp, default to 7 days from now
-            $expiresAt = date('Y-m-d H:i:s', time() + 604800);
+            // If token cannot be decoded or has no exp, default to 7 days from now (UTC)
+            $expiresAt = gmdate('Y-m-d H:i:s', time() + 604800);
         }
 
         $tokenHash = hash('sha256', $token);
@@ -182,7 +182,7 @@ class JWT {
             $pdo = get_db();
             $stmt = $pdo->prepare("
                 INSERT INTO revoked_tokens (token_hash, user_id, token_type, expires_at, created_at)
-                VALUES (:hash, :user_id, :type, :expires_at, NOW())
+                VALUES (:hash, :user_id, :type, :expires_at, UTC_TIMESTAMP())
                 ON DUPLICATE KEY UPDATE expires_at = VALUES(expires_at)
             ");
             $res = $stmt->execute([
@@ -192,9 +192,9 @@ class JWT {
                 ':expires_at' => $expiresAt,
             ]);
 
-            // Periodic garbage collection: Clean expired tokens with 5% probability
+            // Periodic garbage collection: Clean expired tokens (UTC-consistent across PHP & MySQL)
             if (mt_rand(1, 20) === 1) {
-                $pdo->exec("DELETE FROM revoked_tokens WHERE expires_at < NOW()");
+                $pdo->exec("DELETE FROM revoked_tokens WHERE expires_at < UTC_TIMESTAMP()");
             }
 
             return $res;
