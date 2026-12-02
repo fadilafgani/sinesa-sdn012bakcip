@@ -73,6 +73,108 @@ export interface UpdateUserData {
   password?: string;
 }
 
+export interface ImportPreviewRow {
+  row_number: number;
+  nama: string;
+  email: string;
+  role: string;
+  db_role: 'admin' | 'teacher' | 'student' | null;
+  kelas: string;
+  nisn: string;
+  nip: string;
+  status: 'valid' | 'duplicate' | 'invalid';
+  error_fields: string[];
+  errors: string[];
+}
+
+export interface ImportPreviewResponse {
+  mode: 'preview';
+  summary: {
+    total_rows: number;
+    valid_count: number;
+    invalid_count: number;
+    duplicate_count: number;
+    ready_count: number;
+  };
+  rows: ImportPreviewRow[];
+  registered_classes: string[];
+}
+
+export interface ImportResultRow {
+  row_number: number;
+  nama: string;
+  email: string;
+  role: string;
+  kelas: string;
+  status: string;
+  errors: string[];
+}
+
+export interface ImportExecuteResponse {
+  mode: 'import';
+  summary: {
+    total_rows: number;
+    success_count: number;
+    failed_count: number;
+    skipped_duplicate_count: number;
+  };
+  imported_users: Profile[];
+  failed_rows: ImportResultRow[];
+  skipped_rows: ImportResultRow[];
+  report_rows: ImportResultRow[];
+}
+
+async function fetchAuthenticatedBlob(
+  url: string,
+  init: RequestInit = {},
+  isRetry = false
+): Promise<{ ok: boolean; blob?: Blob; error?: string }> {
+  const headers = new Headers(init.headers);
+  const token = apiClient.getAccessToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(url, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  if (res.status === 401 && !isRetry) {
+    const newToken = await apiClient.refreshTokens();
+    if (newToken) {
+      return fetchAuthenticatedBlob(url, init, true);
+    }
+    return { ok: false, error: 'Sesi telah berakhir. Silakan masuk kembali.' };
+  }
+
+  if (!res.ok) {
+    let message = `Gagal mengunduh file (HTTP ${res.status}).`;
+    try {
+      const json = await res.json();
+      if (json?.error) message = String(json.error);
+    } catch {
+      // Ignore non-JSON error body
+    }
+    return { ok: false, error: message };
+  }
+
+  const blob = await res.blob();
+  return { ok: true, blob };
+}
+
+function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+}
+
 export const AdminService = {
   /**
    * Get all users with optional filters
@@ -144,5 +246,74 @@ export const AdminService = {
     return safeCall<Record<string, string>>(
       apiClient.put<Record<string, string>>('/settings', settings)
     );
+  },
+
+  /**
+   * Download official SINESA Excel user import template (.xlsx)
+   */
+  async downloadImportTemplate(): Promise<{ success: boolean; error?: string }> {
+    const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+    const res = await fetchAuthenticatedBlob(`${apiBase}/admin/users-import?action=template`, {
+      method: 'GET',
+    });
+    if (!res.ok || !res.blob) {
+      return { success: false, error: res.error || 'Gagal mengunduh template Excel.' };
+    }
+    triggerBrowserBlobDownload(res.blob, 'template_import_pengguna_sinesa.xlsx');
+    return { success: true };
+  },
+
+  /**
+   * Upload Excel file for backend validation & preview (zero DB writes)
+   */
+  async previewUsersImport(file: File): Promise<ServiceResponse<ImportPreviewResponse>> {
+    const formData = new FormData();
+    formData.append('mode', 'preview');
+    formData.append('file', file);
+    const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+      ? AbortSignal.timeout(45000)
+      : undefined;
+    return safeCall<ImportPreviewResponse>(
+      apiClient.post<ImportPreviewResponse>('/admin/users-import', formData, { signal })
+    );
+  },
+
+  /**
+   * Execute bulk user import after admin confirmation (re-validated by backend)
+   */
+  async executeUsersImport(file: File): Promise<ServiceResponse<ImportExecuteResponse>> {
+    const formData = new FormData();
+    formData.append('mode', 'import');
+    formData.append('file', file);
+    const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+      ? AbortSignal.timeout(120000)
+      : undefined;
+    return safeCall<ImportExecuteResponse>(
+      apiClient.post<ImportExecuteResponse>('/admin/users-import', formData, { signal })
+    );
+  },
+
+  /**
+   * Download Validation Report or Import Result Report as .xlsx
+   */
+  async downloadImportReport(
+    reportType: 'validation' | 'import',
+    summary: Record<string, unknown>,
+    rows: unknown[]
+  ): Promise<{ success: boolean; error?: string }> {
+    const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+    const res = await fetchAuthenticatedBlob(`${apiBase}/admin/users-import?action=export-report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ report_type: reportType, summary, rows }),
+    });
+    if (!res.ok || !res.blob) {
+      return { success: false, error: res.error || 'Gagal mengunduh laporan Excel.' };
+    }
+    const filename = reportType === 'import'
+      ? 'laporan_hasil_import_pengguna_sinesa.xlsx'
+      : 'laporan_validasi_import_pengguna_sinesa.xlsx';
+    triggerBrowserBlobDownload(res.blob, filename);
+    return { success: true };
   }
 };

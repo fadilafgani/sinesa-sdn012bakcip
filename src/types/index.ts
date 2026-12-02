@@ -9,6 +9,10 @@ export interface Profile {
   username?: string | null;
   status?: 'active' | 'inactive';
   email?: string | null;
+  class_id?: string | null;
+  class_name?: string | null;
+  nisn?: string | null;
+  nip?: string | null;
 }
 
 export type QuizMode = 'serius' | 'santai';

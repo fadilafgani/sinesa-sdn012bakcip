@@ -31,7 +31,8 @@ import {
   RefreshCw,
   ShieldAlert,
   CheckCircle2,
-  Clock
+  Clock,
+  FileSpreadsheet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ThemeToggle } from '@/shared/components/theme-toggle';
@@ -41,6 +42,7 @@ import { LazyImage } from '@/shared/components/lazy-image';
 import { mediaStorageService } from '@/shared/services/media-storage';
 import { useAdminStore } from '@/features/admin/stores/admin-store';
 import { useSettingsStore } from '@/features/settings';
+import { UserImportModal } from '@/features/admin/components/user-import-modal';
 
 export const AdminDashboard: React.FC = () => {
   const { signOut, isMock, profile: adminProfile } = useAuthStore();
@@ -164,6 +166,7 @@ export const AdminDashboard: React.FC = () => {
   const [logFilter, setLogFilter] = useState('all'); // all, login, logout, quiz, admin, cheat
   const [logPage, setLogPage] = useState(1);
   const logsPerPage = 10;
+  const [showImportUsersModal, setShowImportUsersModal] = useState(false);
 
   // Initialize and load data
   const loadAdminData = async () => {
@@ -931,8 +934,11 @@ export const AdminDashboard: React.FC = () => {
 
   // Filtered & Paginated Arrays
   const filteredUsers = profiles.filter(p => {
-    const matchesSearch = p.full_name.toLowerCase().includes(userSearch.toLowerCase()) || 
-                          (p.username && p.username.toLowerCase().includes(userSearch.toLowerCase()));
+    const q = userSearch.toLowerCase();
+    const matchesSearch = p.full_name.toLowerCase().includes(q) || 
+                          (p.email && p.email.toLowerCase().includes(q)) ||
+                          (p.username && p.username.toLowerCase().includes(q)) ||
+                          (p.class_name && p.class_name.toLowerCase().includes(q));
     const matchesRole = userRoleFilter === 'all' || p.role === userRoleFilter;
     return matchesSearch && matchesRole;
   });
@@ -1482,10 +1488,10 @@ export const AdminDashboard: React.FC = () => {
                           <Search className="h-4 w-4 text-muted-foreground" />
                           <input 
                             type="text" 
-                            placeholder="Cari nama/username..." 
+                            placeholder="Cari nama/email/kelas..." 
                             value={userSearch}
                             onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
-                            className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-40"
+                            className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-44"
                           />
                         </div>
                         {/* Role filter */}
@@ -1501,26 +1507,39 @@ export const AdminDashboard: React.FC = () => {
                         </select>
                       </div>
 
-                      {/* Add user button */}
-                      <button
-                        onClick={() => {
-                          setSelectedUser(null);
-                          setUserForm({
-                            fullName: '',
-                            email: '',
-                            username: '',
-                            password: '',
-                            role: 'student',
-                            status: 'active',
-                            avatarUrl: ''
-                          });
-                          setShowAddUserModal(true);
-                        }}
-                        className="flex items-center gap-2 rounded-2xl bg-amber-500 text-yellow-950 font-black text-xs px-5 py-3 hover:bg-amber-600 shadow shadow-amber-500/10 active:scale-95 transition"
-                      >
-                        <Plus className="h-4.5 w-4.5" />
-                        Tambah Pengguna
-                      </button>
+                      {/* Action buttons: Import Excel + Add user */}
+                      <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+                        {!isMock && (
+                          <button
+                            type="button"
+                            data-testid="btn-import-excel"
+                            onClick={() => setShowImportUsersModal(true)}
+                            className="flex items-center gap-2 rounded-2xl bg-emerald-600 text-white font-black text-xs px-4 py-3 hover:bg-emerald-700 shadow shadow-emerald-600/15 active:scale-95 transition"
+                          >
+                            <FileSpreadsheet className="h-4.5 w-4.5" />
+                            Import Excel
+                          </button>
+                        )}
+                        <button
+                          onClick={() => {
+                            setSelectedUser(null);
+                            setUserForm({
+                              fullName: '',
+                              email: '',
+                              username: '',
+                              password: '',
+                              role: 'student',
+                              status: 'active',
+                              avatarUrl: ''
+                            });
+                            setShowAddUserModal(true);
+                          }}
+                          className="flex items-center gap-2 rounded-2xl bg-amber-500 text-yellow-950 font-black text-xs px-5 py-3 hover:bg-amber-600 shadow shadow-amber-500/10 active:scale-95 transition"
+                        >
+                          <Plus className="h-4.5 w-4.5" />
+                          Tambah Pengguna
+                        </button>
+                      </div>
                     </div>
 
                     {/* Data Table modern */}
@@ -1557,13 +1576,20 @@ export const AdminDashboard: React.FC = () => {
                                   <span className="text-[11px] text-muted-foreground block">{u.email || (u.username ? u.username + '@sinesa.com' : 'user@sinesa.com')}</span>
                                 </td>
                                 <td className="px-6 py-4 text-left">
-                                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                                    u.role === 'admin' ? 'bg-red-500/10 border-red-500/20 text-red-500' :
-                                    u.role === 'teacher' ? 'bg-blue-500/10 border-blue-500/20 text-blue-500' :
-                                    'bg-yellow-500/10 border-yellow-500/20 text-yellow-500'
-                                  }`}>
-                                    {u.role}
-                                  </span>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
+                                      u.role === 'admin' ? 'bg-red-500/10 border-red-500/20 text-red-500' :
+                                      u.role === 'teacher' ? 'bg-blue-500/10 border-blue-500/20 text-blue-500' :
+                                      'bg-yellow-500/10 border-yellow-500/20 text-yellow-500'
+                                    }`}>
+                                      {u.role}
+                                    </span>
+                                    {u.class_name && (
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                                        Kelas {u.class_name}
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="px-6 py-4 text-left">
                                   <button
@@ -2827,6 +2853,20 @@ export const AdminDashboard: React.FC = () => {
             })()}
           </motion.div>
         </div>
+      )}
+
+      {/* Bulk User Import Excel Modal */}
+      {showImportUsersModal && (
+        <UserImportModal
+          onClose={() => setShowImportUsersModal(false)}
+          onImportSuccess={async () => {
+            const profRes = await AdminService.getUsers();
+            if (profRes.success && profRes.data) {
+              setProfiles(profRes.data);
+            }
+            await useAdminStore.getState().fetchStats(true);
+          }}
+        />
       )}
     </div>
   );

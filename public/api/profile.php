@@ -54,6 +54,10 @@ function format_profile_row(array $row): array {
         'username'   => $row['username'] !== null ? (string)$row['username'] : null,
         'avatar_url' => $row['avatar_url'] !== null ? (string)$row['avatar_url'] : null,
         'status'     => (string)($row['status'] ?? 'active'),
+        'class_id'   => isset($row['class_id']) && $row['class_id'] !== null ? (string)$row['class_id'] : null,
+        'class_name' => isset($row['class_name']) && $row['class_name'] !== null ? (string)$row['class_name'] : null,
+        'nisn'       => isset($row['nisn']) && $row['nisn'] !== null ? (string)$row['nisn'] : null,
+        'nip'        => isset($row['nip']) && $row['nip'] !== null ? (string)$row['nip'] : null,
         'created_at' => (string)$row['created_at'],
         'updated_at' => isset($row['updated_at']) ? (string)$row['updated_at'] : null,
     ];

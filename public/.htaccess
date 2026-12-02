@@ -34,6 +34,9 @@
   RewriteRule ^api/realtime/stream/?$ api/realtime/stream.php [L,QSA,E=noabort:1,E=nobs:1]
   RewriteRule ^realtime/stream/?$ api/realtime/stream.php [L,QSA,E=noabort:1,E=nobs:1]
 
+  # Route /api/admin/users-import to /api/admin/users_import.php
+  RewriteRule ^api/admin/users-import/?$ api/admin/users_import.php [L,QSA]
+
   # Route /api/admin/users to /api/admin/users.php
   RewriteRule ^api/admin/users/?$ api/admin/users.php [L,QSA]
 

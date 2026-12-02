@@ -297,10 +297,14 @@ class JWT {
             'email'         => $profileRow['email'],
             'role'          => $profileRow['role'],
             'user_metadata' => [
-                'role'      => $profileRow['role'],
-                'full_name' => $profileRow['full_name'],
-                'avatar_url'=> $profileRow['avatar_url'] ?? null,
-                'username'  => $profileRow['username'] ?? null,
+                'role'       => $profileRow['role'],
+                'full_name'  => $profileRow['full_name'],
+                'avatar_url' => $profileRow['avatar_url'] ?? null,
+                'username'   => $profileRow['username'] ?? null,
+                'class_id'   => $profileRow['class_id'] ?? null,
+                'class_name' => $profileRow['class_name'] ?? null,
+                'nisn'       => $profileRow['nisn'] ?? null,
+                'nip'        => $profileRow['nip'] ?? null,
             ],
             'created_at'    => $profileRow['created_at'],
         ];
@@ -313,6 +317,10 @@ class JWT {
             'username'   => $profileRow['username'] ?? null,
             'status'     => $profileRow['status'] ?? 'active',
             'email'      => $profileRow['email'],
+            'class_id'   => $profileRow['class_id'] ?? null,
+            'class_name' => $profileRow['class_name'] ?? null,
+            'nisn'       => $profileRow['nisn'] ?? null,
+            'nip'        => $profileRow['nip'] ?? null,
             'created_at' => $profileRow['created_at'],
         ];
 
