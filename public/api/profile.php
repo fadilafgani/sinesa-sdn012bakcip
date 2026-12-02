@@ -85,8 +85,11 @@ try {
             }
 
             if ($search !== '') {
-                $conditions[] = "(full_name LIKE :search OR username LIKE :search OR email LIKE :search)";
-                $params[':search'] = '%' . $search . '%';
+                $conditions[] = "(full_name LIKE :search1 OR username LIKE :search2 OR email LIKE :search3)";
+                $likeVal = '%' . $search . '%';
+                $params[':search1'] = $likeVal;
+                $params[':search2'] = $likeVal;
+                $params[':search3'] = $likeVal;
             }
 
             $whereSql = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
@@ -99,6 +102,11 @@ try {
 
         // 2. Fetch Single Profile by ID or Current User ID
         $lookupId = $targetId !== '' ? $targetId : $currentUserId;
+
+        // Enforce profile read isolation: students may only read their own profile
+        if ($lookupId !== $currentUserId && !in_array($currentUserRole, ['admin', 'teacher'], true)) {
+            send_error_response('Akses ditolak. Anda hanya dapat melihat profil Anda sendiri.', 403);
+        }
 
         $stmt = $pdo->prepare("SELECT * FROM profiles WHERE id = :id LIMIT 1");
         $stmt->execute([':id' => $lookupId]);

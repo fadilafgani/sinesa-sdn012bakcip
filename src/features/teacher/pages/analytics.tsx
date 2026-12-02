@@ -427,7 +427,7 @@ export const Analytics: React.FC = () => {
           const pAnswers = activeAnswers.filter(a => a.participant_id === p.id);
           const correct = pAnswers.filter(a => a.is_correct).length;
           const incorrect = pAnswers.length - correct;
-          const total = pAnswers.length || 1;
+          const total = questions.length > 0 ? questions.length : (pAnswers.length || 1);
 
           return {
             rank: 0,
@@ -494,6 +494,19 @@ export const Analytics: React.FC = () => {
                 ids.forEach(optId => {
                   if (optionCounts[optId] !== undefined) {
                     optionCounts[optId]++;
+                  }
+                });
+              }
+            } else if (q.question_type === 'matching') {
+              const matches = ans.matching_answers || {};
+              const matchKeys = Object.keys(matches);
+              if (matchKeys.length === 0) {
+                unansweredCount++;
+              } else {
+                totalResponses++;
+                qOptions.forEach(opt => {
+                  if (matches[opt.id] && matches[opt.id] === opt.match_text && optionCounts[opt.id] !== undefined) {
+                    optionCounts[opt.id]++;
                   }
                 });
               }

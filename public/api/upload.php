@@ -2,108 +2,22 @@
 /**
  * Media Storage Service API for SINESA
  * Handles upload, replace, and delete operations on the server.
+ * Enforces SINESA JWT authentication, role checks, and real binary MIME validation.
  */
 
-// Enable CORS for local development and integration
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS, DELETE");
-header("Content-Type: application/json; charset=UTF-8");
+require_once __DIR__ . '/utils/response.php';
+require_once __DIR__ . '/utils/request.php';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/jwt.php';
+require_once __DIR__ . '/middleware/auth.php';
 
-// Handle preflight OPTIONS request
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit(0);
-}
+handle_cors_preflight();
+set_cors_headers();
 
-// Helper to get environment variables from root .env
-function get_env_var($name) {
-    $env_file = __DIR__ . '/../../.env';
-    if (!file_exists($env_file)) return null;
-    $lines = file($env_file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) continue;
-        $parts = explode('=', $line, 2);
-        if (count($parts) === 2 && trim($parts[0]) === $name) {
-            $val = trim($parts[1]);
-            if (strpos($val, '"') === 0 && strrpos($val, '"') === strlen($val) - 1) {
-                $val = substr($val, 1, -1);
-            }
-            return $val;
-        }
-    }
-    return null;
-}
-
-// Verify Supabase Auth JWT token
-function is_authorized($supabase_url, $supabase_anon_key) {
-    // Read Authorization header
-    $auth_header = '';
-    if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
-        $auth_header = $_SERVER['HTTP_AUTHORIZATION'];
-    } else {
-        $headers = getallheaders();
-        foreach ($headers as $key => $val) {
-            if (strtolower($key) === 'authorization') {
-                $auth_header = $val;
-                break;
-            }
-        }
-    }
-
-    if (empty($auth_header)) {
-        return false;
-    }
-
-    // Extract Bearer token
-    if (preg_match('/Bearer\s+(.*)$/i', $auth_header, $matches)) {
-        $token = $matches[1];
-    } else {
-        return false;
-    }
-
-    // Contact Supabase to verify JWT authenticity
-    $ch = curl_init(rtrim($supabase_url, '/') . '/auth/v1/user');
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, [
-        'Authorization: Bearer ' . $token,
-        'apikey: ' . $supabase_anon_key
-    ]);
-
-    $response = curl_exec($ch);
-    $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    return ($http_code === 200);
-}
-
-// Enforce authentication for upload/delete POST operations
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $supabase_url = get_env_var('VITE_SUPABASE_URL');
-    $supabase_anon_key = get_env_var('VITE_SUPABASE_ANON_KEY');
-
-    if ($supabase_url && $supabase_anon_key) {
-        if (!is_authorized($supabase_url, $supabase_anon_key)) {
-            http_response_code(401);
-            echo json_encode([
-                'success' => false,
-                'message' => 'Unauthorized: Invalid or missing Supabase token.'
-            ]);
-            exit();
-        }
-    }
-}
-
-// Helper to generate UUID v4
-function generate_uuid() {
-    return sprintf(
-        '%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-        mt_rand(0, 0xffff),
-        mt_rand(0, 0x0fff) | 0x4000,
-        mt_rand(0, 0x3fff) | 0x8000,
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-    );
+// Enforce SINESA JWT authentication for all mutating operations
+$authUser = null;
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    $authUser = require_auth();
 }
 
 // Helper to return error JSON
@@ -111,7 +25,8 @@ function send_error($message, $code = 400) {
     http_response_code($code);
     echo json_encode([
         'success' => false,
-        'message' => $message
+        'message' => $message,
+        'error'   => $message,
     ]);
     exit();
 }
@@ -158,8 +73,13 @@ $action = isset($_POST['action']) ? $_POST['action'] : (isset($_GET['action']) ?
 
 // Handle Deletion Action
 if ($action === 'delete') {
+    $callerRole = (string)($authUser['role'] ?? 'student');
     $type = isset($_POST['type']) ? $_POST['type'] : '';
     $file_url = isset($_POST['file_url']) ? $_POST['file_url'] : '';
+
+    if ($type !== 'profiles' && !in_array($callerRole, ['teacher', 'admin'], true)) {
+        send_error('Akses ditolak. Hanya guru atau administrator yang dapat menghapus media kuis.', 403);
+    }
 
     if (empty($type) || empty($file_url)) {
         send_error('Parameter type dan file_url wajib diisi untuk menghapus file.');
@@ -206,6 +126,11 @@ if ($action === 'upload') {
         send_error('Tipe folder tidak valid.');
     }
 
+    $callerRole = (string)($authUser['role'] ?? 'student');
+    if ($type !== 'profiles' && !in_array($callerRole, ['teacher', 'admin'], true)) {
+        send_error('Akses ditolak. Hanya guru atau administrator yang dapat mengunggah media kuis.', 403);
+    }
+
     if (!isset($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
         $error_code = isset($_FILES['file']['error']) ? $_FILES['file']['error'] : UPLOAD_ERR_NO_FILE;
         send_error('Gagal menerima file. Kode error upload: ' . $error_code);
@@ -214,51 +139,61 @@ if ($action === 'upload') {
     $file = $_FILES['file'];
     $file_size = $file['size'];
     $tmp_name = $file['tmp_name'];
+    if (!is_uploaded_file($tmp_name)) {
+        send_error('Berkas unggahan tidak sah.', 400);
+    }
     $original_name = basename($file['name']);
     $file_ext = strtolower(pathinfo($original_name, PATHINFO_EXTENSION));
 
+    // Inspect real binary MIME type using finfo (never trust filename extension alone)
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $real_mime = $finfo ? (string)finfo_file($finfo, $tmp_name) : '';
+    if ($finfo) finfo_close($finfo);
+
     // Resolve specific question media sub-folders depending on MIME type
     if ($type === 'media') {
-        $mime = mime_content_type($tmp_name);
-        if (strpos($mime, 'audio/') === 0) {
+        if (strpos($real_mime, 'audio/') === 0) {
             $type = 'quiz-audio';
-        } else if (strpos($mime, 'video/') === 0) {
+        } else if (strpos($real_mime, 'video/') === 0) {
             $type = 'quiz-videos';
         } else {
             $type = 'quiz-images';
         }
     }
 
-    // Validate size and extensions based on type
+    // Validate size, extensions, and real binary MIME types based on type
     if ($type === 'profiles' || $type === 'thumbnails' || $type === 'quiz-images') {
         // Image validation: max 2 MB
         $max_size = 2 * 1024 * 1024;
         $allowed_exts = ['jpg', 'jpeg', 'png', 'webp'];
-        if (!in_array($file_ext, $allowed_exts)) {
-            send_error('Format gambar tidak didukung. Gunakan: ' . implode(', ', $allowed_exts));
+        $allowed_mimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (!in_array($file_ext, $allowed_exts) || !in_array($real_mime, $allowed_mimes, true)) {
+            send_error('Format atau isi berkas gambar tidak valid (MIME: ' . $real_mime . ').', 415);
         }
         if ($file_size > $max_size) {
-            send_error('Ukuran gambar terlalu besar. Maksimal 2 MB.');
+            send_error('Ukuran gambar terlalu besar. Maksimal 2 MB.', 413);
         }
     } else if ($type === 'quiz-audio') {
         // Audio validation: max 10 MB
         $max_size = 10 * 1024 * 1024;
         $allowed_exts = ['mp3', 'wav', 'ogg'];
-        if (!in_array($file_ext, $allowed_exts)) {
-            send_error('Format audio tidak didukung. Gunakan: ' . implode(', ', $allowed_exts));
+        $allowed_mimes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'application/ogg'];
+        if (!in_array($file_ext, $allowed_exts) || !in_array($real_mime, $allowed_mimes, true)) {
+            send_error('Format atau isi berkas audio tidak valid (MIME: ' . $real_mime . ').', 415);
         }
         if ($file_size > $max_size) {
-            send_error('Ukuran audio terlalu besar. Maksimal 10 MB.');
+            send_error('Ukuran audio terlalu besar. Maksimal 10 MB.', 413);
         }
     } else if ($type === 'quiz-videos') {
         // Video validation: max 50 MB
         $max_size = 50 * 1024 * 1024;
         $allowed_exts = ['mp4', 'webm'];
-        if (!in_array($file_ext, $allowed_exts)) {
-            send_error('Format video tidak didukung. Gunakan: ' . implode(', ', $allowed_exts));
+        $allowed_mimes = ['video/mp4', 'video/webm'];
+        if (!in_array($file_ext, $allowed_exts) || !in_array($real_mime, $allowed_mimes, true)) {
+            send_error('Format atau isi berkas video tidak valid (MIME: ' . $real_mime . ').', 415);
         }
         if ($file_size > $max_size) {
-            send_error('Ukuran video terlalu besar. Maksimal 50 MB.');
+            send_error('Ukuran video terlalu besar. Maksimal 50 MB.', 413);
         }
     }
 

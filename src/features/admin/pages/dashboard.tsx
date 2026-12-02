@@ -1217,37 +1217,37 @@ export const AdminDashboard: React.FC = () => {
                       {/* 1. Total Pengguna */}
                       <div data-testid="stat-total-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Pengguna</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-foreground leading-none">{totalUsersCount}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-foreground leading-none">{totalUsersCount}</h3>}
                       </div>
 
                       {/* 2. Total Guru */}
                       <div data-testid="stat-total-teachers" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Guru</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-primary leading-none">{totalTeachersCount}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-primary leading-none">{totalTeachersCount}</h3>}
                       </div>
 
                       {/* 3. Total Murid */}
                       <div data-testid="stat-total-students" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Murid</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-yellow-500 leading-none">{totalStudentsCount}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-yellow-500 leading-none">{totalStudentsCount}</h3>}
                       </div>
 
                       {/* 4. Total Kuis */}
                       <div data-testid="stat-total-quizzes" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Kuis</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-green-500 leading-none">{totalQuizzesCount}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-green-500 leading-none">{totalQuizzesCount}</h3>}
                       </div>
 
                       {/* 5. Sesi Kuis */}
                       <div data-testid="stat-total-sessions" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Sesi Kuis</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-purple-500 leading-none">{totalSessionsCount}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-purple-500 leading-none">{totalSessionsCount}</h3>}
                       </div>
 
                       {/* 6. Pengguna Aktif */}
                       <div data-testid="stat-active-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Pengguna Aktif</span>
-                        <h3 className="text-2xl lg:text-3xl font-black text-rose-500 leading-none">{totalActiveUsers}</h3>
+                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-rose-500 leading-none">{totalActiveUsers}</h3>}
                       </div>
 
                       {/* 7. Jawaban Diproses (AC-01) */}

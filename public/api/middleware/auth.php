@@ -25,7 +25,7 @@ function require_auth(): array {
 
     $payload = JWT::decode($token);
 
-    if (!$payload) {
+    if (!$payload || (($payload['type'] ?? 'access') !== 'access')) {
         send_error_response('Sesi login telah berakhir atau token tidak valid. Silakan masuk kembali.', 401);
     }
 
@@ -63,5 +63,10 @@ function get_optional_auth(): ?array {
         return null;
     }
 
-    return JWT::decode($token);
+    $payload = JWT::decode($token);
+    if (!$payload || (($payload['type'] ?? 'access') !== 'access')) {
+        return null;
+    }
+
+    return $payload;
 }

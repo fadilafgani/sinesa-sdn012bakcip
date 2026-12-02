@@ -236,13 +236,19 @@ export const PlaySession: React.FC = () => {
   });
 
   // useAntiCheat hook replacement
+  const isAntiCheatActive = !!(
+    session?.status === 'active' &&
+    session?.current_stage === 'question' &&
+    !isCompleted &&
+    (session?.anti_cheat_enabled ?? quiz?.anti_cheat_enabled)
+  );
   const {
     showWarningModal,
     warningReason,
     setShowWarningModal,
     triggerViolation,
   } = useAntiCheat({
-    enabled: !!(session?.status === 'active' && !isCompleted && quiz?.anti_cheat_enabled),
+    enabled: isAntiCheatActive,
   });
 
   // useFullscreen hook replacement
@@ -250,9 +256,9 @@ export const PlaySession: React.FC = () => {
     isFullscreenOverlayActive,
     enterFullscreen: enterFullscreenMode,
   } = useFullscreen({
-    required: !!(session?.status === 'active' && !isCompleted && quiz?.anti_cheat_enabled && quiz?.fullscreen_required),
+    required: !!(isAntiCheatActive && (session?.fullscreen_required ?? quiz?.fullscreen_required)),
     onExitFullscreen: () => {
-      if (!isCompleted && session?.status === 'active') {
+      if (!isCompleted && session?.status === 'active' && session?.current_stage === 'question') {
         triggerViolation('Keluar dari mode layar penuh (Fullscreen).');
       }
     }
@@ -374,13 +380,13 @@ export const PlaySession: React.FC = () => {
     return () => unsubscribe();
   }, [session?.id, isMock]);
 
-  // Auto-Rejoin Session on page refresh (runs exactly once on mount if pin/name present)
+  // Auto-Rejoin Session on page refresh (runs once when session is not yet loaded and not loading)
   useEffect(() => {
     if (!pin || !name) return;
     if (rejoinAttempted.current) return;
 
-    rejoinAttempted.current = true;
     if (!session && !loading) {
+      rejoinAttempted.current = true;
       console.log('play-session: Auto-rejoining session for', name);
       joinSession(pin, name, profile?.id);
     }
@@ -1942,7 +1948,7 @@ export const PlaySession: React.FC = () => {
             {currentOptions.map((opt) => {
               const isSelected = selectedOptionIds.includes(opt.id);
               const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
-              const shouldHighlight = hasAnswered || localTimer <= 0;
+              const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
               const isTrue = opt.option_text.toLowerCase() === 'benar' || opt.option_text.toLowerCase() === 'true';
 
               let buttonColor = isTrue
@@ -1993,7 +1999,7 @@ export const PlaySession: React.FC = () => {
               {currentOptions.map((opt, idx) => {
                 const isSelected = selectedOptionIds.includes(opt.id);
                 const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
-                const shouldHighlight = hasAnswered || localTimer <= 0;
+                const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
 
                 let buttonColor = colors[idx % 4];
                 const showCorrectAnswer = quiz?.show_correct_answer !== false;
@@ -2058,7 +2064,7 @@ export const PlaySession: React.FC = () => {
             <div className="space-y-3 bg-card/45 p-6 rounded-3xl border border-border">
               {currentOptions.map((opt, idx) => {
                 const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
-                const shouldHighlight = hasAnswered || localTimer <= 0;
+                const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
                 const matchedValue = matchingAnswers[opt.id] || '';
                 const isMatchedCorrect = matchedValue === opt.match_text;
 
@@ -2141,7 +2147,7 @@ export const PlaySession: React.FC = () => {
             {currentOptions.map((opt, idx) => {
               const isSelected = selectedOptionIds.includes(opt.id);
               const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
-              const shouldHighlight = hasAnswered || localTimer <= 0;
+              const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
 
               let buttonColor = colors[idx % 4];
               const showCorrectAnswer = quiz?.show_correct_answer !== false;

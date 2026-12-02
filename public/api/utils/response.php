@@ -6,13 +6,49 @@
 
 declare(strict_types=1);
 
+function is_allowed_cors_origin(?string $origin): bool {
+    if (!$origin) return false;
+    $parsed = parse_url($origin);
+    if (!$parsed || empty($parsed['host'])) return false;
+    $host = strtolower((string)$parsed['host']);
+    $serverHost = strtolower(explode(':', (string)($_SERVER['HTTP_HOST'] ?? ''))[0]);
+
+    $allowedHosts = array_filter([
+        $serverHost,
+        'localhost',
+        '127.0.0.1',
+        'evaluasi-bakcip.test',
+        'sinesa-sdn012bakcip.com',
+        'www.sinesa-sdn012bakcip.com',
+    ]);
+
+    if (in_array($host, $allowedHosts, true)) {
+        return true;
+    }
+
+    // Optional comma-separated allowlist from environment
+    $extra = getenv('CORS_ALLOWED_ORIGINS') ?: '';
+    if ($extra !== '') {
+        foreach (array_map('trim', explode(',', $extra)) as $allowed) {
+            if ($allowed !== '' && strcasecmp($allowed, $origin) === 0) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 /**
  * Configure global CORS headers for cross-origin SPA requests
  */
 function set_cors_headers(): void {
-    $origin = $_SERVER['HTTP_ORIGIN'] ?? '*';
-    header("Access-Control-Allow-Origin: $origin");
-    header("Access-Control-Allow-Credentials: true");
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
+    if (is_allowed_cors_origin($origin)) {
+        header("Access-Control-Allow-Origin: $origin");
+        header("Access-Control-Allow-Credentials: true");
+        header("Vary: Origin");
+    }
     header("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS");
     header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Range");
     header("Content-Type: application/json; charset=UTF-8");

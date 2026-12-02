@@ -154,9 +154,13 @@ try {
         send_error_response('Data peserta kuis tidak ditemukan.', 404);
     }
 
-    // Authorization: If participant has student_id, ensure token matches if user is authenticated
-    if (!empty($participant['student_id']) && $authUserId !== '') {
-        if ($authUserRole !== 'admin' && $participant['student_id'] !== $authUserId) {
+    // Authorization: If participant belongs to a registered student, strictly require matching authenticated user (or admin)
+    if (!empty($participant['student_id'])) {
+        if ($authUserId === '') {
+            $pdo->rollBack();
+            send_error_response('Otentikasi diperlukan untuk mengirim jawaban peserta terdaftar.', 401);
+        }
+        if ($authUserRole !== 'admin' && (string)$participant['student_id'] !== $authUserId) {
             $pdo->rollBack();
             send_error_response('Otorisasi gagal: Anda tidak memiliki akses ke sesi peserta ini.', 403);
         }

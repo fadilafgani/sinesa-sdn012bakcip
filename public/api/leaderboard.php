@@ -53,6 +53,11 @@ try {
         send_error_response('Sesi kuis tidak ditemukan.', 404);
     }
 
+    // Count total questions for consistent accuracy denominator (matching /api/participants)
+    $totQStmt = $pdo->prepare("SELECT COUNT(*) FROM questions WHERE quiz_id = :qid");
+    $totQStmt->execute([':qid' => $session['quiz_id']]);
+    $totalQuestions = (int)$totQStmt->fetchColumn();
+
     // Query participants sorted by official score descending, tie-break with joined_at ascending
     $partStmt = $pdo->prepare("
         SELECT 
@@ -76,18 +81,20 @@ try {
         LEFT JOIN profiles pr ON p.student_id = pr.id
         LEFT JOIN (
             SELECT 
-                participant_id,
+                a.participant_id,
                 COUNT(*) AS total_answers,
-                SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correct_answers,
-                ROUND(AVG(response_time_ms)) AS avg_response_time_ms
-            FROM answers
-            GROUP BY participant_id
+                SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) AS correct_answers,
+                ROUND(AVG(a.response_time_ms)) AS avg_response_time_ms
+            FROM answers a
+            INNER JOIN participants p2 ON a.participant_id = p2.id
+            WHERE p2.session_id = :sid_sub
+            GROUP BY a.participant_id
         ) ans ON ans.participant_id = p.id
         WHERE p.session_id = :sid
         ORDER BY p.score DESC, p.joined_at ASC
         LIMIT {$limit}
     ");
-    $partStmt->execute([':sid' => $sessionId]);
+    $partStmt->execute([':sid_sub' => $sessionId, ':sid' => $sessionId]);
     $rows = $partStmt->fetchAll();
 
     $rank = 1;
@@ -108,7 +115,8 @@ try {
 
         $totalAns = (int)$row['total_answered'];
         $corrAns = (int)$row['correct_answers'];
-        $accuracy = $totalAns > 0 ? round(($corrAns / $totalAns) * 100, 1) : 0.0;
+        $denom = $totalQuestions > 0 ? $totalQuestions : $totalAns;
+        $accuracy = $denom > 0 ? round(($corrAns / $denom) * 100, 1) : 0.0;
 
         $leaderboard[] = [
             'id'                => (string)$row['id'],

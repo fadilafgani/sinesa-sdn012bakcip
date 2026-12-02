@@ -104,8 +104,11 @@ try {
         }
 
         if ($search !== '') {
-            $conditions[] = "(full_name LIKE :search OR username LIKE :search OR email LIKE :search)";
-            $params[':search'] = '%' . $search . '%';
+            $conditions[] = "(full_name LIKE :search1 OR username LIKE :search2 OR email LIKE :search3)";
+            $likeVal = '%' . $search . '%';
+            $params[':search1'] = $likeVal;
+            $params[':search2'] = $likeVal;
+            $params[':search3'] = $likeVal;
         }
 
         $whereClause = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';

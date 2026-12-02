@@ -250,6 +250,35 @@ try {
                 send_error_response('Daftar opsi pilihan jawaban tidak valid atau kosong.', 400);
             }
 
+            // Ownership enforcement: verify every target question belongs to caller's quiz (for teachers)
+            if ($userRole === 'teacher') {
+                $targetQids = [];
+                foreach ($optionsList as $opt) {
+                    $qId = sanitize_string($opt['question_id'] ?? '');
+                    if ($qId !== '') $targetQids[$qId] = true;
+                }
+                if (!empty($targetQids)) {
+                    $qIdKeys = array_keys($targetQids);
+                    $ph = implode(',', array_fill(0, count($qIdKeys), '?'));
+                    $ownStmt = $pdo->prepare("
+                        SELECT q.id, qz.teacher_id
+                        FROM questions q
+                        JOIN quizzes qz ON q.quiz_id = qz.id
+                        WHERE q.id IN ($ph)
+                    ");
+                    $ownStmt->execute($qIdKeys);
+                    $ownRows = $ownStmt->fetchAll(PDO::FETCH_ASSOC);
+                    if (count($ownRows) !== count($qIdKeys)) {
+                        send_error_response('Pertanyaan target tidak ditemukan.', 404);
+                    }
+                    foreach ($ownRows as $or) {
+                        if ((string)$or['teacher_id'] !== $userId) {
+                            send_error_response('Akses ditolak. Anda hanya diperbolehkan menambah opsi pada kuis milik Anda.', 403);
+                        }
+                    }
+                }
+            }
+
             $optCols = get_option_columns($pdo);
             $hasMatchText = isset($optCols['match_text']);
 
@@ -344,10 +373,20 @@ try {
         $qCols = get_question_columns($pdo);
         $hasDuration = isset($qCols['duration']);
 
-        // Check if question already exists (idempotent upsert for client-supplied ID)
-        $checkExisting = $pdo->prepare("SELECT id FROM questions WHERE id = :id LIMIT 1");
+        // Check if question already exists (idempotent upsert for client-supplied ID with ownership check)
+        $checkExisting = $pdo->prepare("
+            SELECT q.id, qz.teacher_id
+            FROM questions q
+            JOIN quizzes qz ON q.quiz_id = qz.id
+            WHERE q.id = :id
+            LIMIT 1
+        ");
         $checkExisting->execute([':id' => $id]);
         $existingQ = $checkExisting->fetch();
+
+        if ($existingQ && $userRole === 'teacher' && (string)$existingQ['teacher_id'] !== $userId) {
+            send_error_response('Akses ditolak. Anda tidak memiliki izin untuk mengubah pertanyaan milik guru lain.', 403);
+        }
 
         if ($existingQ) {
             $upCols = [

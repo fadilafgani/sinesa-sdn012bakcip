@@ -117,7 +117,13 @@ export const LatexRenderer: React.FC<LatexRendererProps> = ({
             strict: false,
           });
         } catch {
-          html = `<span class="katex-error text-destructive font-mono text-xs">${part.value}</span>`;
+          const escaped = part.value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+          html = `<span class="katex-error text-destructive font-mono text-xs">${escaped}</span>`;
         }
 
         if (part.display) {

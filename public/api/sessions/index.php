@@ -162,8 +162,13 @@ try {
 
             $formatted = format_session_row($row);
 
-            // Optional: attach detailed participants list for monitoring view
+            // Optional: attach detailed participants list & violation logs for monitoring view (Admin or owning Host only)
             if (!empty($_GET['with_participants']) || !empty($_GET['monitoring'])) {
+                $isAuthorizedMonitor = ($userRole === 'admin')
+                    || ($userRole === 'teacher' && ((string)$row['host_id'] === $userId || (string)($row['teacher_id'] ?? '') === $userId));
+                if (!$isAuthorizedMonitor) {
+                    send_error_response('Akses ditolak. Data monitoring sesi hanya dapat diakses oleh host atau administrator.', $userId === '' ? 401 : 403);
+                }
                 $pStmt = $pdo->prepare("SELECT * FROM participants WHERE session_id = :sid ORDER BY score DESC, joined_at ASC");
                 $pStmt->execute([':sid' => $id]);
                 $pRows = $pStmt->fetchAll();
@@ -497,13 +502,9 @@ try {
     // PUT/PATCH: Update Stage, Question, or Status
     // -------------------------------------------------------------------------
     if ($method === 'PUT' || $method === 'PATCH') {
-        $auth = require_auth();
+        $auth = require_role(['teacher', 'admin']);
         $userId = (string)($auth['sub'] ?? '');
         $userRole = (string)($auth['role'] ?? '');
-
-        if ($userRole === 'student') {
-            send_error_response('Akses ditolak. Siswa tidak memiliki izin untuk mengontrol sesi kuis.', 403);
-        }
 
         $input = get_json_input();
         $id = sanitize_string($_GET['id'] ?? $input['id'] ?? '');
@@ -551,12 +552,21 @@ try {
                 send_success_response(['terminated' => 0]);
             }
             $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
-            $stmt = $pdo->prepare("
-                UPDATE quiz_sessions 
-                SET status = 'completed', completed_at = ? 
-                WHERE id IN ($placeholders)
-            ");
-            $stmt->execute(array_merge([$now], $cleanIds));
+            if ($userRole === 'teacher') {
+                $stmt = $pdo->prepare("
+                    UPDATE quiz_sessions 
+                    SET status = 'completed', completed_at = ? 
+                    WHERE id IN ($placeholders) AND host_id = ?
+                ");
+                $stmt->execute(array_merge([$now], $cleanIds, [$userId]));
+            } else {
+                $stmt = $pdo->prepare("
+                    UPDATE quiz_sessions 
+                    SET status = 'completed', completed_at = ? 
+                    WHERE id IN ($placeholders)
+                ");
+                $stmt->execute(array_merge([$now], $cleanIds));
+            }
             send_success_response(['terminated' => $stmt->rowCount()]);
         }
 
@@ -706,13 +716,9 @@ try {
     // DELETE: Terminate or Delete Session
     // -------------------------------------------------------------------------
     if ($method === 'DELETE') {
-        $auth = require_auth();
+        $auth = require_role(['teacher', 'admin']);
         $userId = (string)($auth['sub'] ?? '');
         $userRole = (string)($auth['role'] ?? '');
-
-        if ($userRole === 'student') {
-            send_error_response('Akses ditolak. Siswa tidak memiliki izin untuk menghapus atau mengakhiri sesi kuis.', 403);
-        }
 
         $id = sanitize_string($_GET['id'] ?? '');
         $quizId = sanitize_string($_GET['quiz_id'] ?? '');

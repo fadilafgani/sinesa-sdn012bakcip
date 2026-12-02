@@ -498,7 +498,9 @@ export const HostSession: React.FC = () => {
     enabled: isCountdownStage || (activeSession?.current_stage === 'question' && !!activeSession?.countdown_expires_at),
     onComplete: () => {
       if (activeSession?.current_stage === 'countdown' && activeSession.id) {
-        publishQuestionStage();
+        publishQuestionStage().catch((err) => {
+          console.error('HostSession: publishQuestionStage failed:', err);
+        });
       }
     }
   });
@@ -616,7 +618,10 @@ export const HostSession: React.FC = () => {
   const getChartData = () => {
     const alphabet = ['A', 'B', 'C', 'D'];
     return currentOptions.map((opt, idx) => {
-      const answersForThisOpt = submissions.filter(s => s.selected_option_id === opt.id).length;
+      const answersForThisOpt = submissions.filter(s =>
+        s.selected_option_id === opt.id ||
+        (Array.isArray(s.selected_option_ids) && s.selected_option_ids.includes(opt.id))
+      ).length;
       return {
         name: alphabet[idx % 4],
         Option: opt.option_text,

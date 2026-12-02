@@ -41,6 +41,7 @@ export class RealtimeChannelManager {
 
   // Adaptive Polling Fallback for hosting / proxy reliability
   private pollingInterval: any = null;
+  private pollGeneration: number = 0;
   private lastPolledStage: string | null = null;
   private lastPolledQuestionIdx: number | null = null;
   private lastPolledStatus: string | null = null;
@@ -358,6 +359,13 @@ export class RealtimeChannelManager {
           }
         }
         if (session) {
+          // Keep polling watermarks synchronized with SSE to avoid stale duplicate/regressive emits
+          this.lastPolledStage = session.current_stage ?? this.lastPolledStage;
+          if (typeof session.current_question_index === 'number') {
+            this.lastPolledQuestionIdx = session.current_question_index;
+          }
+          this.lastPolledStatus = session.status ?? this.lastPolledStatus;
+
           realtimeEvents.emit('SessionUpdated', session);
           const qIdx = session.current_question_index;
           if (typeof qIdx === 'number') {
@@ -564,6 +572,8 @@ export class RealtimeChannelManager {
     }
 
     this.sseDisconnectedSince = 0;
+    this.lastEventId = null;
+    this.highestQuestionIndex = -1;
     this.processedEventIds.clear();
     this.lastEventTimestamps.clear();
   }
@@ -574,9 +584,10 @@ export class RealtimeChannelManager {
    */
   private startAdaptivePolling() {
     if (this.pollingInterval) return; // Prevent multiple interval timers accumulating
+    const generation = ++this.pollGeneration;
 
     const pollTick = async () => {
-      if (this.isExplicitDisconnect || !this.sessionId) return;
+      if (this.isExplicitDisconnect || !this.sessionId || generation !== this.pollGeneration) return;
 
       // Determine cadence: 2500ms if SSE is healthy and received data recently; 1500ms if offline or buffered
       const sseHealthy = this.eventSource?.readyState === EventSource.OPEN && (Date.now() - this.lastEventReceivedAt < 5000);
@@ -678,7 +689,7 @@ export class RealtimeChannelManager {
         }
       }
 
-      if (!this.isExplicitDisconnect && this.sessionId) {
+      if (!this.isExplicitDisconnect && this.sessionId && generation === this.pollGeneration) {
         this.pollingInterval = setTimeout(pollTick, nextDelay);
       }
     };
@@ -687,6 +698,7 @@ export class RealtimeChannelManager {
   }
 
   private stopAdaptivePolling() {
+    this.pollGeneration++;
     if (this.pollingInterval) {
       clearTimeout(this.pollingInterval);
       this.pollingInterval = null;

@@ -2,13 +2,16 @@ import { useQuestionStore } from '@/features/question/stores/question-store';
 import { useSessionStore } from '@/features/session/stores/session-store';
 import { useParticipantStore } from '@/features/participant/stores/participant-store';
 import { useAnswerStore } from '@/features/answer/stores/answer-store';
-import { checkIsMock } from '@/features/auth/stores/auth-store';
+import { apiClient } from '@/core/api-client';
+import { useAuthStore, checkIsMock } from '@/features/auth/stores/auth-store';
 import { QuestionService } from '@/features/question/services/question.service';
 import { ParticipantService } from '@/features/participant/services/participant.service';
 import { AuthService } from '@/features/auth/services/auth.service';
 import type { Question, Option } from '@/types';
 
 const refreshAuth = async () => {
+  if (apiClient.getAccessToken()) return;
+  if (!useAuthStore.getState().user) return;
   await AuthService.refreshSession();
 };
 

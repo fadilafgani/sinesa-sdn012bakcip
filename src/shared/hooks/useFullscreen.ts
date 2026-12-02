@@ -15,6 +15,7 @@ export const useFullscreen = (optionsOrRequired: boolean | UseFullscreenOptions 
   
   const [isFullscreen, setIsFullscreen] = useState(false);
   const onExitFullscreenRef = useRef(onExitFullscreen);
+  const wasFullscreenRef = useRef(false);
 
   useEffect(() => {
     onExitFullscreenRef.current = onExitFullscreen;
@@ -30,7 +31,11 @@ export const useFullscreen = (optionsOrRequired: boolean | UseFullscreenOptions 
       
       setIsFullscreen(isFull);
 
-      if (!isFull && required) {
+      if (isFull) {
+        wasFullscreenRef.current = true;
+      } else if (wasFullscreenRef.current && required) {
+        // Only trigger violation when exiting fullscreen AFTER having entered it
+        wasFullscreenRef.current = false;
         onExitFullscreenRef.current?.();
       }
     };

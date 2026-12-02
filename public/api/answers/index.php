@@ -95,8 +95,19 @@ try {
             send_success_response(array_map('format_answer_row', $rows));
         }
 
-        // 2. Get answers for entire session (AnswerService.getAnswersForSession)
+        // 2. Get answers for entire session (AnswerService.getAnswersForSession — Host/Admin only)
         if ($sessionId !== '') {
+            $auth = require_role(['teacher', 'admin']);
+            $userId = (string)($auth['sub'] ?? '');
+            $userRole = (string)($auth['role'] ?? '');
+            if ($userRole === 'teacher') {
+                $sChk = $pdo->prepare("SELECT s.host_id, q.teacher_id FROM quiz_sessions s LEFT JOIN quizzes q ON s.quiz_id = q.id WHERE s.id = :sid LIMIT 1");
+                $sChk->execute([':sid' => $sessionId]);
+                $sRow = $sChk->fetch();
+                if ($sRow && (string)$sRow['host_id'] !== $userId && (string)($sRow['teacher_id'] ?? '') !== $userId) {
+                    send_error_response('Akses ditolak. Anda tidak memiliki izin melihat jawaban sesi ini.', 403);
+                }
+            }
             $stmt = $pdo->prepare("
                 SELECT a.*, p.display_name, p.session_id
                 FROM answers a
@@ -121,8 +132,9 @@ try {
             send_success_response(array_map('format_answer_row', $rows));
         }
 
-        // 4. Get answers by list of participant IDs (AnswerService.getAnswersByParticipantIds)
+        // 4. Get answers by list of participant IDs (AnswerService.getAnswersByParticipantIds — Teacher/Admin only)
         if ($participantIdsParam !== null) {
+            require_role(['teacher', 'admin']);
             $ids = is_array($participantIdsParam)
                 ? $participantIdsParam
                 : explode(',', (string)$participantIdsParam);

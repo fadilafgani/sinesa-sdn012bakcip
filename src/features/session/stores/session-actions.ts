@@ -1043,9 +1043,14 @@ export const sessionActions = {
         const questionsRes = await QuestionService.getQuestions(sessionData.quiz_id);
         const loadedQs = questionsRes.success && questionsRes.data ? questionsRes.data : [];
 
-        // Only fetch previous answers if this is a reconnecting participant with existing progress or completed
+        // Fetch previous answers if reconnecting participant has any recorded progress, score, answered/skipped status, or completion
         let map: Record<string, Answer> = {};
-        if (partData.is_completed || partData.current_progress > 0 || partData.score > 0) {
+        const hasRecordedActivity = partData.is_completed
+          || partData.current_progress > 0
+          || partData.score > 0
+          || Object.keys(partData.question_status || {}).length > 0
+          || (partData.skipped_questions || []).length > 0;
+        if (hasRecordedActivity) {
           const answersRes = await AnswerService.getParticipantAnswers(partData.id);
           const answersData = answersRes.success ? answersRes.data : [];
           if (answersData) {

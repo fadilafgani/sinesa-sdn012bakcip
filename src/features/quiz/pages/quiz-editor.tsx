@@ -308,7 +308,7 @@ export const QuizEditor: React.FC = () => {
 
         const quiz = quizRes.data;
 
-        if (quiz.teacher_id !== profile?.id) {
+        if (quiz.teacher_id !== profile?.id && profile?.role !== 'admin') {
           setPageError({
             type: 'access_denied',
             title: 'Akses Ditolak',
@@ -653,7 +653,7 @@ export const QuizEditor: React.FC = () => {
         random_options: !!values.random_options,
         thumbnail_url: values.thumbnail_url || null,
         quiz_mode: values.quiz_mode,
-        lives_count: Number(values.lives_count) || 3,
+        lives_count: values.lives_count !== undefined && values.lives_count !== null && String(values.lives_count) !== '' ? Number(values.lives_count) : 3,
         show_final_result: values.show_final_result,
         show_leaderboard: values.show_leaderboard,
         show_correct_answer: values.show_correct_answer,
@@ -681,7 +681,7 @@ export const QuizEditor: React.FC = () => {
           random_options: !!values.random_options,
           thumbnail_url: values.thumbnail_url || null,
           quiz_mode: values.quiz_mode,
-          lives_count: Number(values.lives_count) || 3,
+          lives_count: values.lives_count !== undefined && values.lives_count !== null && String(values.lives_count) !== '' ? Number(values.lives_count) : 3,
           show_final_result: values.show_final_result,
           show_leaderboard: values.show_leaderboard,
           show_correct_answer: values.show_correct_answer,

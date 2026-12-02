@@ -15,17 +15,11 @@ class JWT {
      */
     public static function getSecret(): string {
         $secret = Database::getEnv('JWT_SECRET');
-        if (!empty($secret)) {
+        if (!empty($secret) && strlen($secret) >= 32) {
             return $secret;
         }
 
-        // Secondary fallback
-        $supabaseAnon = Database::getEnv('VITE_SUPABASE_ANON_KEY');
-        if (!empty($supabaseAnon)) {
-            return substr(hash('sha256', $supabaseAnon), 0, 32);
-        }
-
-        return '332f550c231675c5376c511d17db491bdff1a00513a62b2bcffab4f579e58176';
+        throw new RuntimeException('JWT_SECRET environment variable is missing or too short.');
     }
 
     /**

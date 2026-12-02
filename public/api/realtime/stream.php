@@ -27,6 +27,7 @@ declare(strict_types=1);
 
 $scriptStartFloat = microtime(true);
 
+require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/request.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/jwt.php';
@@ -91,8 +92,12 @@ header('X-Accel-Buffering: no');
 header('X-LiteSpeed-Buffer: no');
 header('Content-Encoding: none');
 header('Pragma: no-cache');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Credentials: true');
+$origin = $_SERVER['HTTP_ORIGIN'] ?? null;
+if (is_allowed_cors_origin($origin)) {
+    header("Access-Control-Allow-Origin: $origin");
+    header('Access-Control-Allow-Credentials: true');
+    header('Vary: Origin');
+}
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Last-Event-ID');
 
 // Handle preflight OPTIONS
@@ -223,7 +228,10 @@ try {
 $authUser = null;
 if (!empty($token)) {
     try {
-        $authUser = JWT::decodeToken($token);
+        $decoded = JWT::decodeToken($token);
+        if ($decoded && (($decoded['type'] ?? 'access') === 'access')) {
+            $authUser = $decoded;
+        }
     } catch (Throwable $jwtErr) {
         $authUser = null;
     }
@@ -236,10 +244,11 @@ if ($role === 'host') {
         send_sse_event('error', ['message' => 'Otentikasi host diperlukan.']);
         exit(0);
     }
-    $userRole = (string)($authUser['role'] ?? 'teacher');
+    $userRole = (string)($authUser['role'] ?? '');
     $userId = (string)($authUser['sub'] ?? '');
-    if ($userRole === 'teacher' && (string)($sessionMeta['host_id'] ?? '') !== $userId) {
-        error_log(sprintf("[SINESA_STREAM_AUDIT] AUTH_HOST_FORBIDDEN session_id=%s host_id=%s user_id=%s", $sessionId, $sessionMeta['host_id'], $userId));
+    $isAuthorizedHost = ($userRole === 'admin') || ($userRole === 'teacher' && (string)($sessionMeta['host_id'] ?? '') === $userId);
+    if (!$isAuthorizedHost) {
+        error_log(sprintf("[SINESA_STREAM_AUDIT] AUTH_HOST_FORBIDDEN session_id=%s host_id=%s user_id=%s role=%s", $sessionId, $sessionMeta['host_id'], $userId, $userRole));
         send_sse_event('error', ['message' => 'Akses ditolak. Anda tidak memiliki izin untuk memandu sesi kuis ini.']);
         exit(0);
     }

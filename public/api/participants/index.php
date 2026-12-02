@@ -451,7 +451,7 @@ try {
         }
 
         // 1. Verify session exists
-        $sessStmt = $pdo->prepare("SELECT id, status FROM quiz_sessions WHERE id = :sid LIMIT 1");
+        $sessStmt = $pdo->prepare("SELECT id, status, lives_count FROM quiz_sessions WHERE id = :sid LIMIT 1");
         $sessStmt->execute([':sid' => $sessionId]);
         $session = $sessStmt->fetch();
 
@@ -488,22 +488,15 @@ try {
             ], 409);
         }
 
-        // 3. Insert new participant
+        // 3. Insert new participant (Server-authoritative defaults: never trust client score/lives/progress)
         $id = sanitize_string($input['id'] ?? generate_uuid());
-        $score = (int)($input['score'] ?? 0);
-        $lives = isset($input['lives']) ? (int)$input['lives'] : 3;
-
-        $skippedQuestions = isset($input['skipped_questions']) && is_array($input['skipped_questions'])
-            ? json_encode($input['skipped_questions'])
-            : '[]';
-
-        $questionStatus = isset($input['question_status']) && (is_array($input['question_status']) || is_object($input['question_status']))
-            ? json_encode($input['question_status'])
-            : '{}';
-
-        $currentProgress = (int)($input['current_progress'] ?? 0);
-        $violationCount  = (int)($input['violation_count'] ?? 0);
-        $isCompleted     = !empty($input['is_completed']) ? 1 : 0;
+        $score = 0;
+        $lives = isset($session['lives_count']) ? max(0, (int)$session['lives_count']) : 3;
+        $skippedQuestions = '[]';
+        $questionStatus = '{}';
+        $currentProgress = 0;
+        $violationCount  = 0;
+        $isCompleted     = 0;
 
         $insSql = "
             INSERT INTO participants (
@@ -550,8 +543,14 @@ try {
             send_error_response('ID peserta (id) wajib disertakan.', 400);
         }
 
-        // Verify participant exists
-        $chkStmt = $pdo->prepare("SELECT * FROM participants WHERE id = :id LIMIT 1");
+        // Verify participant exists along with session host_id for authorization
+        $chkStmt = $pdo->prepare("
+            SELECT p.*, s.host_id AS s_host_id
+            FROM participants p
+            LEFT JOIN quiz_sessions s ON p.session_id = s.id
+            WHERE p.id = :id
+            LIMIT 1
+        ");
         $chkStmt->execute([':id' => $id]);
         $existing = $chkStmt->fetch();
 
@@ -559,25 +558,51 @@ try {
             send_error_response('Peserta kuis tidak ditemukan.', 404);
         }
 
+        $auth = get_optional_auth();
+        $authUserId = (string)($auth['sub'] ?? '');
+        $authUserRole = (string)($auth['role'] ?? '');
+        $isPrivileged = ($authUserRole === 'admin')
+            || ($authUserRole === 'teacher' && (string)($existing['s_host_id'] ?? '') === $authUserId);
+
+        // Enforce ownership for registered student participants
+        if (!$isPrivileged && !empty($existing['student_id'])) {
+            if ($authUserId === '') {
+                send_error_response('Otentikasi diperlukan untuk memperbarui data peserta terdaftar.', 401);
+            }
+            if ((string)$existing['student_id'] !== $authUserId) {
+                send_error_response('Akses ditolak. Anda tidak memiliki izin mengubah data peserta lain.', 403);
+            }
+        }
+
+        // Reject attempts by non-privileged callers to tamper with server-authoritative fields
+        $tamperedPrivileged = !$isPrivileged && (
+            isset($input['score']) ||
+            isset($input['lives']) ||
+            array_key_exists('student_id', $input)
+        );
+        if ($tamperedPrivileged) {
+            send_error_response('Akses ditolak. Skor, nyawa, dan identitas akun peserta hanya dikelola secara otomatis oleh server.', 403);
+        }
+
         $fields = [];
         $params = [':id' => $id];
 
-        if (isset($input['score'])) {
+        if ($isPrivileged && isset($input['score'])) {
             $fields[] = "`score` = :score";
             $params[':score'] = (int)$input['score'];
         }
 
-        if (isset($input['lives'])) {
+        if ($isPrivileged && isset($input['lives'])) {
             $fields[] = "`lives` = :lives";
             $params[':lives'] = (int)$input['lives'];
         }
 
-        if (array_key_exists('student_id', $input)) {
+        if ($isPrivileged && array_key_exists('student_id', $input)) {
             $fields[] = "`student_id` = :student_id";
             $params[':student_id'] = $input['student_id'] !== null ? sanitize_string((string)$input['student_id']) : null;
         }
 
-        if (isset($input['display_name'])) {
+        if ($isPrivileged && isset($input['display_name'])) {
             $fields[] = "`display_name` = :display_name";
             $params[':display_name'] = sanitize_string((string)$input['display_name']);
         }
@@ -598,14 +623,17 @@ try {
 
         if (isset($input['current_progress'])) {
             $fields[] = "`current_progress` = :current_progress";
-            $params[':current_progress'] = (int)$input['current_progress'];
+            $params[':current_progress'] = max(0, (int)$input['current_progress']);
         }
 
         if (isset($input['violation_count'])) {
             $newViolationCount = (int)$input['violation_count'];
             $oldViolationCount = (int)($existing['violation_count'] ?? 0);
-            $fields[] = "`violation_count` = :violation_count";
-            $params[':violation_count'] = $newViolationCount;
+            // Non-privileged callers may only increment violation count, never reset/decrease it
+            if ($isPrivileged || $newViolationCount > $oldViolationCount) {
+                $fields[] = "`violation_count` = :violation_count";
+                $params[':violation_count'] = $newViolationCount;
+            }
 
             // Log confirmed violation to activity_logs for Admin audit & live telemetry
             if ($newViolationCount > $oldViolationCount) {
@@ -627,8 +655,12 @@ try {
         }
 
         if (isset($input['is_completed'])) {
-            $fields[] = "`is_completed` = :is_completed";
-            $params[':is_completed'] = !empty($input['is_completed']) ? 1 : 0;
+            $wantCompleted = !empty($input['is_completed']) ? 1 : 0;
+            // Non-privileged callers may only transition false -> true (finish/auto-submit)
+            if ($isPrivileged || $wantCompleted === 1) {
+                $fields[] = "`is_completed` = :is_completed";
+                $params[':is_completed'] = $wantCompleted;
+            }
         }
 
         if (!empty($fields)) {
@@ -645,9 +677,13 @@ try {
     }
 
     // -------------------------------------------------------------------------
-    // DELETE: Leave / Remove Participant
+    // DELETE: Leave / Remove Participant (Requires Auth: Admin, Session Host, or Self)
     // -------------------------------------------------------------------------
     if ($method === 'DELETE') {
+        $auth = require_auth();
+        $authUserId = (string)($auth['sub'] ?? '');
+        $authUserRole = (string)($auth['role'] ?? '');
+
         $id = sanitize_string($_GET['id'] ?? '');
 
         if ($id === '') {
@@ -657,6 +693,28 @@ try {
 
         if ($id === '') {
             send_error_response('ID peserta (id) wajib disertakan.', 400);
+        }
+
+        $chkStmt = $pdo->prepare("
+            SELECT p.id, p.student_id, s.host_id
+            FROM participants p
+            LEFT JOIN quiz_sessions s ON p.session_id = s.id
+            WHERE p.id = :id
+            LIMIT 1
+        ");
+        $chkStmt->execute([':id' => $id]);
+        $targetPart = $chkStmt->fetch();
+
+        if (!$targetPart) {
+            send_error_response('Peserta kuis tidak ditemukan.', 404);
+        }
+
+        $canDelete = ($authUserRole === 'admin')
+            || ($authUserRole === 'teacher' && (string)($targetPart['host_id'] ?? '') === $authUserId)
+            || (!empty($targetPart['student_id']) && (string)$targetPart['student_id'] === $authUserId);
+
+        if (!$canDelete) {
+            send_error_response('Akses ditolak. Anda tidak memiliki izin untuk menghapus peserta ini.', 403);
         }
 
         $stmt = $pdo->prepare("DELETE FROM participants WHERE id = :id");

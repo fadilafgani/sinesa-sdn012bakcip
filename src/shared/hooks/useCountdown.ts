@@ -41,6 +41,10 @@ export const useCountdown = (
     // Mode A: Shared Server Timestamp Anchor
     if (expiresAt) {
       const targetTime = new Date(expiresAt).getTime();
+      if (isNaN(targetTime)) {
+        setSeconds(0);
+        return;
+      }
 
       const computeRemaining = () => {
         const serverNow = Date.now() - serverTimeOffset;
@@ -65,7 +69,12 @@ export const useCountdown = (
 
       checkCountdown();
       const interval = setInterval(checkCountdown, 50);
-      return () => clearInterval(interval);
+      const handleVis = () => { if (!document.hidden) checkCountdown(); };
+      document.addEventListener('visibilitychange', handleVis);
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVis);
+      };
     }
 
     // Mode B: Local Second Decrement Fallback

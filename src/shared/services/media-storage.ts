@@ -154,13 +154,7 @@ class MediaStorageService implements IMediaStorageService {
   private getApiUrl(): string {
     const envUrl = import.meta.env.VITE_UPLOAD_API_URL;
     if (envUrl) return envUrl;
-    
-    // Fallback dynamically based on current origin to support local dev
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      // Connect to the production website API during local testing for convenience
-      return 'https://sinesa-sdn012bakcip.com/api/upload.php';
-    }
-    
+
     return '/api/upload.php';
   }
 

@@ -3,7 +3,8 @@ import { useSessionStore } from '@/features/session/stores/session-store';
 import { useParticipantStore } from '@/features/participant/stores/participant-store';
 import { useQuestionStore } from '@/features/question/stores/question-store';
 import { useLeaderboardStore } from '@/features/leaderboard/stores/leaderboard-store';
-import { checkIsMock } from '@/features/auth/stores/auth-store';
+import { apiClient } from '@/core/api-client';
+import { useAuthStore, checkIsMock } from '@/features/auth/stores/auth-store';
 import { AnswerService } from '@/features/answer/services/answer.service';
 import { ParticipantService } from '@/features/participant/services/participant.service';
 import { LeaderboardService } from '@/features/leaderboard/services/leaderboard.service';
@@ -12,6 +13,8 @@ import { AnalyticsService } from '@/shared/services/analytics.service';
 import type { Answer, Participant } from '@/types';
 
 const refreshAuth = async () => {
+  if (apiClient.getAccessToken()) return;
+  if (!useAuthStore.getState().user) return; // Skip refresh for unauthenticated guest participants
   await AuthService.refreshSession();
 };
 
@@ -80,7 +83,7 @@ export const answerActions = {
 
     let newLives = useParticipantStore.getState().lives;
     const quiz = useSessionStore.getState().quiz;
-    const initialLives = quiz?.lives_count ?? 3;
+    const initialLives = session.lives_count ?? quiz?.lives_count ?? 3;
     if (!isCorrect && !isTimeout && session.quiz_mode === 'santai' && initialLives > 0) {
       newLives = Math.max(0, newLives - 1);
     }
@@ -190,7 +193,8 @@ export const answerActions = {
         } as any;
         const currentAnswersMap = useAnswerStore.getState().answersMap;
 
-        useParticipantStore.setState({ participant: updatedPart as Participant, lives: newLives });
+        const serverLives = updatedPart.lives !== undefined ? updatedPart.lives : newLives;
+        useParticipantStore.setState({ participant: updatedPart as Participant, lives: serverLives });
         useAnswerStore.setState({
           questionStatus: updatedStatuses,
           skippedQuestions: updatedSkipped,
@@ -198,7 +202,7 @@ export const answerActions = {
           isAnswerCorrect: isTimeout ? null : actualIsCorrect,
           scoreAwarded: actualScore,
           answersMap: { ...currentAnswersMap, [currentQuestion.id]: submittedAnswer },
-          ...(updatedPart?.is_completed ? { isCompleted: true } : {})
+          ...((updatedPart?.is_completed || (session.quiz_mode === 'santai' && initialLives > 0 && serverLives <= 0)) ? { isCompleted: true } : {})
         });
       }
     } catch (err: any) {
@@ -274,7 +278,7 @@ export const answerActions = {
 
     let newLives = useParticipantStore.getState().lives;
     const quiz = useSessionStore.getState().quiz;
-    const initialLives = quiz?.lives_count ?? 3;
+    const initialLives = session.lives_count ?? quiz?.lives_count ?? 3;
     if (!isCorrect && !isTimeout && session.quiz_mode === 'santai' && initialLives > 0) {
       newLives = Math.max(0, newLives - 1);
     }
