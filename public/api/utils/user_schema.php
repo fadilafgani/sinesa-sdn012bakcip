@@ -59,7 +59,7 @@ function ensure_user_import_schema(PDO $pdo): void {
         $existing = [];
         if ($colsStmt) {
             foreach ($colsStmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
-                $existing[(string)$c['Field']] = true;
+                $existing[(string)$c['Field']] = strtolower((string)$c['Type']);
             }
         }
 
@@ -71,10 +71,14 @@ function ensure_user_import_schema(PDO $pdo): void {
             $alters[] = "ADD COLUMN `class_name` VARCHAR(50) NULL AFTER `class_id`";
         }
         if (!isset($existing['nisn'])) {
-            $alters[] = "ADD COLUMN `nisn` VARCHAR(20) NULL AFTER `class_name`, ADD INDEX `idx_profiles_nisn` (`nisn`)";
+            $alters[] = "ADD COLUMN `nisn` VARCHAR(100) NULL AFTER `class_name`, ADD INDEX `idx_profiles_nisn` (`nisn`)";
+        } elseif ($existing['nisn'] !== 'varchar(100)') {
+            $alters[] = "MODIFY COLUMN `nisn` VARCHAR(100) NULL";
         }
         if (!isset($existing['nip'])) {
-            $alters[] = "ADD COLUMN `nip` VARCHAR(30) NULL AFTER `nisn`, ADD INDEX `idx_profiles_nip` (`nip`)";
+            $alters[] = "ADD COLUMN `nip` VARCHAR(100) NULL AFTER `nisn`, ADD INDEX `idx_profiles_nip` (`nip`)";
+        } elseif ($existing['nip'] !== 'varchar(100)') {
+            $alters[] = "MODIFY COLUMN `nip` VARCHAR(100) NULL";
         }
 
         if (!empty($alters)) {

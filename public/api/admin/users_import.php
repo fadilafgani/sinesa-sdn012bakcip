@@ -203,26 +203,16 @@ function parse_and_validate_uploaded_excel(PDO $pdo, array $file): array {
     $classesMap = get_registered_classes_map($pdo);
 
     $existingEmails = [];
-    $existingNisns  = [];
-    $existingNips   = [];
-    $profStmt = $pdo->query("SELECT LOWER(email) AS email_l, nisn, nip FROM profiles");
+    $profStmt = $pdo->query("SELECT LOWER(email) AS email_l FROM profiles");
     if ($profStmt) {
         foreach ($profStmt->fetchAll(PDO::FETCH_ASSOC) as $p) {
             if (!empty($p['email_l'])) {
                 $existingEmails[(string)$p['email_l']] = true;
             }
-            if (!empty($p['nisn'])) {
-                $existingNisns[(string)$p['nisn']] = true;
-            }
-            if (!empty($p['nip'])) {
-                $existingNips[(string)$p['nip']] = true;
-            }
         }
     }
 
     $seenFileEmails = [];
-    $seenFileNisns  = [];
-    $seenFileNips   = [];
 
     $previewRows   = [];
     $validPayloads = [];
@@ -309,27 +299,13 @@ function parse_and_validate_uploaded_excel(PDO $pdo, array $file): array {
             }
         }
 
-        // 5. Validate kelas (required for siswa, must be registered in DB)
+        // 5. Validate kelas (optional for all roles; if provided, must exist in registered DB classes)
         $matchedClassId   = null;
         $matchedClassName = null;
-        if ($dbRole === 'student') {
-            if ($kelasRaw === '') {
-                $errors[] = 'Kelas wajib diisi untuk role siswa.';
-                $errorFields[] = 'kelas';
-            } else {
-                $kKey = strtolower($kelasRaw);
-                if (!isset($classesMap[$kKey])) {
-                    $errors[] = "Kelas '{$kelasRaw}' tidak terdaftar dalam database.";
-                    $errorFields[] = 'kelas';
-                } else {
-                    $matchedClassId   = $classesMap[$kKey]['id'];
-                    $matchedClassName = $classesMap[$kKey]['name'];
-                }
-            }
-        } elseif ($kelasRaw !== '') {
+        if ($kelasRaw !== '') {
             $kKey = strtolower($kelasRaw);
             if (!isset($classesMap[$kKey])) {
-                $errors[] = "Kelas '{$kelasRaw}' tidak terdaftar dalam database (kosongkan jika bukan siswa).";
+                $errors[] = "Kelas '{$kelasRaw}' tidak terdaftar dalam database.";
                 $errorFields[] = 'kelas';
             } else {
                 $matchedClassId   = $classesMap[$kKey]['id'];
@@ -337,37 +313,9 @@ function parse_and_validate_uploaded_excel(PDO $pdo, array $file): array {
             }
         }
 
-        // 6. Validate NISN (optional; if provided must be 10 digits and unique)
-        if ($nisn !== '') {
-            if (!preg_match('/^\d{10}$/', $nisn)) {
-                $errors[] = 'NISN harus terdiri dari 10 digit angka.';
-                $errorFields[] = 'nisn';
-            } elseif (isset($existingNisns[$nisn])) {
-                $errors[] = 'NISN sudah terdaftar di database.';
-                $errorFields[] = 'nisn';
-            } elseif (isset($seenFileNisns[$nisn])) {
-                $errors[] = 'NISN duplikat dengan baris ' . $seenFileNisns[$nisn] . ' dalam file.';
-                $errorFields[] = 'nisn';
-            } else {
-                $seenFileNisns[$nisn] = $excelRow;
-            }
-        }
-
-        // 7. Validate NIP (optional; if provided must be 8-20 digits and unique)
-        if ($nip !== '') {
-            if (!preg_match('/^\d{8,20}$/', $nip)) {
-                $errors[] = 'NIP harus berupa angka 8 hingga 20 digit.';
-                $errorFields[] = 'nip';
-            } elseif (isset($existingNips[$nip])) {
-                $errors[] = 'NIP sudah terdaftar di database.';
-                $errorFields[] = 'nip';
-            } elseif (isset($seenFileNips[$nip])) {
-                $errors[] = 'NIP duplikat dengan baris ' . $seenFileNips[$nip] . ' dalam file.';
-                $errorFields[] = 'nip';
-            } else {
-                $seenFileNips[$nip] = $excelRow;
-            }
-        }
+        // 6 & 7. NISN & NIP are optional with no digit/length/format restriction; store cleanly within DB column capacity
+        $nisnToStore = $nisn !== '' ? mb_substr($nisn, 0, 100) : null;
+        $nipToStore  = $nip !== '' ? mb_substr($nip, 0, 100) : null;
 
         $uniqueErrorFields = array_values(array_unique($errorFields));
 
@@ -383,8 +331,8 @@ function parse_and_validate_uploaded_excel(PDO $pdo, array $file): array {
                 'role_label' => role_display_label($dbRole, $roleRaw),
                 'class_id'   => $matchedClassId,
                 'class_name' => $matchedClassName,
-                'nisn'       => $nisn !== '' ? $nisn : null,
-                'nip'        => $nip !== '' ? $nip : null,
+                'nisn'       => $nisnToStore,
+                'nip'        => $nipToStore,
             ];
         } elseif ($isDuplicateEmail && count($errors) === 1) {
             $status = 'duplicate';
@@ -462,7 +410,7 @@ try {
 
             $guideSheet = [
                 'name' => 'Petunjuk Pengisian',
-                'widths' => [18, 16, 68],
+                'widths' => [18, 26, 72],
                 'sanitize_formulas' => true,
                 'rows' => [
                     ['Kolom / Aturan', 'Status', 'Keterangan & Ketentuan Pengisian SINESA'],
@@ -470,9 +418,9 @@ try {
                     ['email', 'Wajib', 'Alamat email unik yang digunakan sebagai identitas utama login SINESA. Tidak perlu kolom username.'],
                     ['password', 'Wajib', 'Kata sandi awal pengguna (minimal 6 karakter, disarankan kombinasi huruf besar, kecil, angka, dan simbol). Disimpan dalam bentuk hash aman.'],
                     ['role', 'Wajib', 'Peran akun yang diizinkan: admin, guru, atau siswa (huruf kecil).'],
-                    ['kelas', 'Kondisional', 'Wajib diisi untuk role siswa. Harus sesuai dengan kelas yang terdaftar di sistem: ' . ($classListStr ?: '5A, 5B')],
-                    ['nisn', 'Opsional', 'Nomor Induk Siswa Nasional (10 digit angka, unik jika diisi). Boleh dikosongkan.'],
-                    ['nip', 'Opsional', 'Nomor Induk Pegawai (8 - 20 digit angka, unik jika diisi). Boleh dikosongkan.'],
+                    ['kelas', 'Opsional untuk semua role', 'Boleh dikosongkan untuk semua role (termasuk siswa). Jika diisi, harus sesuai kelas yang terdaftar di sistem: ' . ($classListStr ?: '5A, 5B')],
+                    ['nisn', 'Opsional', 'Nomor Induk Siswa Nasional. Boleh dikosongkan dan tidak dibatasi jumlah digit atau format tertentu.'],
+                    ['nip', 'Opsional', 'Nomor Induk Pegawai. Boleh dikosongkan dan tidak dibatasi jumlah digit atau format tertentu.'],
                     ['Catatan Penting', 'Info', 'Jangan mengubah nama atau urutan header pada baris 1 sheet "Data Pengguna". Maksimal 1.000 baris dan ukuran file 5 MB per unggahan.'],
                     ['Hapus Contoh', 'Info', 'Hapus atau timpa 4 baris contoh pada sheet "Data Pengguna" sebelum mengunggah data produksi.'],
                 ],

@@ -1,8 +1,8 @@
 # USER IMPORT IMPLEMENTATION REPORT — SINESA
 
-**Tanggal:** 2026-12-02  
+**Tanggal:** 2026-12-02 (Revisi Validasi NIP, NISN, & Kelas)  
 **Fitur:** Import Pengguna Massal Menggunakan Excel (`.xlsx` / `.xls`)  
-**Status:** Selesai & Terverifikasi (`20/20 PASS`, `tsc -b && vite build` PASS, ESLint `0 errors` pada modul baru)
+**Status:** Selesai & Terverifikasi (`28/28 PASS`, `tsc -b && vite build` PASS, ESLint `0 errors` pada modul baru)
 
 ---
 
@@ -96,12 +96,17 @@ Seluruh endpoint dilindungi `Authorization: Bearer <admin_jwt>` (`require_role('
 | `email` | Wajib | Format email valid (`FILTER_VALIDATE_EMAIL`), lowercase normalized, unik di file dan belum terdaftar di `profiles.email`. Identitas utama login (tanpa kolom `username`). |
 | `password` | Wajib | Tidak kosong/spasi, 6 – 128 karakter (selaras kebijakan SINESA), disimpan sebagai bcrypt hash cost 10, tidak pernah dikembalikan di preview/response/log/laporan. |
 | `role` | Wajib | Hanya menerima `admin`, `guru`, atau `siswa` (serta alias kanonis `teacher`, `student` → dipetakan ke enum DB `admin`, `teacher`, `student`). |
-| `kelas` | Kondisional | Wajib untuk `siswa`, harus terdaftar di tabel `classes` (case-insensitive, mis. `5a` → `5A`). Opsional untuk `admin`/`guru`. |
-| `nisn` | Opsional | Jika diisi: 10 digit angka, unik di file dan database. |
-| `nip` | Opsional | Jika diisi: 8 – 20 digit angka, unik di file dan database. |
+| `kelas` | Opsional untuk semua role | Boleh dikosongkan untuk semua role termasuk `siswa` (tersimpan `NULL` tanpa auto-default kelas). Apabila diisi, harus sesuai kelas yang terdaftar di tabel `classes` (case-insensitive, mis. `5a` → `5A`). |
+| `nisn` | Opsional | Boleh dikosongkan. Tidak dibatasi jumlah digit atau format; jika diisi, disimpan apa adanya setelah sanitasi pada kolom `profiles.nisn` (`VARCHAR(100) NULL`). |
+| `nip` | Opsional | Boleh dikosongkan. Tidak dibatasi jumlah digit atau format; jika diisi, disimpan apa adanya setelah sanitasi pada kolom `profiles.nip` (`VARCHAR(100) NULL`). |
 
 ### `Sheet 2: Petunjuk Pengisian`
-Berisi penjelasan setiap kolom (wajib/kondisional/opsional), kebijakan password, daftar role yang diperbolehkan, serta daftar kelas terdaftar yang ditarik langsung dari database.
+Berisi penjelasan setiap kolom (`nama`, `email`, `password`, `role` = Wajib; `kelas` = Opsional untuk semua role; `nisn`, `nip` = Opsional), kebijakan password, daftar role yang diperbolehkan, serta daftar kelas terdaftar yang ditarik langsung dari database.
+
+### Riwayat Revisi Validasi (2026-12-02)
+- Menghapus kewajiban kolom `kelas` pada role `siswa`; jika kosong disimpan `class_id = NULL, class_name = NULL` tanpa penetapan kelas default otomatis, sedangkan jika diisi tetap divalidasi terhadap tabel `classes`.
+- Menghapus pembatasan jumlah digit/format pada kolom `nisn` dan `nip` serta memperluas kapasitas kolom `profiles.nisn` dan `profiles.nip` menjadi `VARCHAR(100) NULL` secara idempoten (`2026_12_02_add_classes_and_profile_fields.sql` & `user_schema.php`) agar NIP > 18 digit maupun NISN > 10 digit tersimpan tanpa truncating error MySQL.
+- Memperbarui teks petunjuk pada Sheet 2 template Excel dan modal `UserImportModal`.
 
 ---
 

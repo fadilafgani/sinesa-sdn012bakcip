@@ -298,8 +298,8 @@ export const UserImportModal: React.FC<UserImportModalProps> = ({ onClose, onImp
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
                     Identitas login menggunakan <strong className="text-foreground">email</strong> (tanpa kolom username).
                     Kolom wajib: <code className="text-foreground font-bold">nama, email, password, role</code>;
-                    kolom <code className="text-foreground font-bold">kelas</code> wajib untuk <code className="text-foreground font-bold">siswa</code>;
-                    kolom opsional: <code className="text-foreground font-bold">nisn, nip</code>.
+                    kolom opsional: <code className="text-foreground font-bold">kelas</code> (untuk semua role, harus terdaftar jika diisi),
+                    <code className="text-foreground font-bold"> nisn, nip</code> (bebas format/panjang digit).
                     Template sudah dilengkapi sheet <em>Petunjuk Pengisian</em> &amp; daftar kelas terdaftar.
                   </p>
                 </div>

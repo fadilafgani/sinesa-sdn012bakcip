@@ -53,24 +53,24 @@ SET @sql = IF(@col_exists = 0,
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- 5. Add `nisn` column to `profiles` if not exists
+-- 5. Add or widen `nisn` column to `profiles` (VARCHAR(100) NULL — no digit length limit)
 SET @col_exists = (
     SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'profiles' AND COLUMN_NAME = 'nisn'
 );
 SET @sql = IF(@col_exists = 0,
-    'ALTER TABLE `profiles` ADD COLUMN `nisn` VARCHAR(20) NULL AFTER `class_name`, ADD INDEX `idx_profiles_nisn` (`nisn`)',
-    'SELECT "profiles.nisn already exists" AS info'
+    'ALTER TABLE `profiles` ADD COLUMN `nisn` VARCHAR(100) NULL AFTER `class_name`, ADD INDEX `idx_profiles_nisn` (`nisn`)',
+    'ALTER TABLE `profiles` MODIFY COLUMN `nisn` VARCHAR(100) NULL'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- 6. Add `nip` column to `profiles` if not exists
+-- 6. Add or widen `nip` column to `profiles` (VARCHAR(100) NULL — no digit length limit)
 SET @col_exists = (
     SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
     WHERE TABLE_SCHEMA = @dbname AND TABLE_NAME = 'profiles' AND COLUMN_NAME = 'nip'
 );
 SET @sql = IF(@col_exists = 0,
-    'ALTER TABLE `profiles` ADD COLUMN `nip` VARCHAR(30) NULL AFTER `nisn`, ADD INDEX `idx_profiles_nip` (`nip`)',
-    'SELECT "profiles.nip already exists" AS info'
+    'ALTER TABLE `profiles` ADD COLUMN `nip` VARCHAR(100) NULL AFTER `nisn`, ADD INDEX `idx_profiles_nip` (`nip`)',
+    'ALTER TABLE `profiles` MODIFY COLUMN `nip` VARCHAR(100) NULL'
 );
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
