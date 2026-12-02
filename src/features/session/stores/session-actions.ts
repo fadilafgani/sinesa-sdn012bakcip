@@ -1136,6 +1136,19 @@ export const sessionActions = {
       if (updatedSess.id !== sessionId) return;
 
       const currentSession = useSessionStore.getState().session;
+      // Guard against stale/out-of-order polling reverting a finished/completed session back to active
+      const currentIsFinished = currentSession?.status === 'completed' || currentSession?.current_stage === 'finished';
+      const incomingIsFinished = updatedSess.status === 'completed' || updatedSess.current_stage === 'finished';
+      if (currentIsFinished && !incomingIsFinished) {
+        console.warn('STALE_SESSION_UPDATE_IGNORED', {
+          currentStatus: currentSession?.status,
+          currentStage: currentSession?.current_stage,
+          incomingStatus: updatedSess.status,
+          incomingStage: updatedSess.current_stage,
+        });
+        return;
+      }
+
       const isStageChanged = !currentSession || currentSession.current_stage !== updatedSess.current_stage;
       const isIndexChanged = !currentSession || currentSession.current_question_index !== updatedSess.current_question_index;
 

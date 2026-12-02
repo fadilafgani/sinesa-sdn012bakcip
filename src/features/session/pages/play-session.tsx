@@ -99,16 +99,21 @@ export const PlaySession: React.FC = () => {
     submitFinalQuiz,
   } = useAnswer();
 
-  // ponytail: Synchronize participant stats and details when quiz completes or reaches finished screen
+  // Separate participant completion (answered all questions / depleted lives / violation limit)
+  // from authoritative backend session completion (Host ended session -> status='completed' or stage='finished').
+  const isParticipantCompleted = isCompleted || !!participant?.is_completed;
+  const isSessionFinished = session?.current_stage === 'finished' || session?.status === 'completed';
+
+  // ponytail: Synchronize participant stats and details when participant completes or session reaches finished screen
   useEffect(() => {
-    if ((isCompleted || session?.current_stage === 'finished' || session?.status === 'completed') && participant?.id) {
+    if ((isSessionFinished || isParticipantCompleted) && participant?.id) {
       ParticipantService.getParticipantById(participant.id).then(res => {
         if (res.success && res.data) {
           useParticipantStore.setState({ participant: res.data as Participant });
         }
       }).catch(err => console.error('Failed to sync participant stats:', err));
     }
-  }, [isCompleted, session?.current_stage, session?.status, participant?.id]);
+  }, [isSessionFinished, isParticipantCompleted, participant?.id]);
 
   const { loading, error: playError } = useUiStore();
 
@@ -218,9 +223,9 @@ export const PlaySession: React.FC = () => {
   const localTimer = useTimer({
     expiresAt: session?.question_expires_at || null,
     serverTimeOffset,
-    enabled: session?.current_stage === 'question' && !!currentQuestion && !isCompleted && !showReviewScreen && !isCountdownActive,
+    enabled: session?.current_stage === 'question' && !!currentQuestion && !isSessionFinished && !showReviewScreen && !isCountdownActive,
     onTimeUp: () => {
-      if (!hasAnswered && currentQuestion) {
+      if (!hasAnswered && !isParticipantCompleted && !isOutOfLives && currentQuestion) {
         const qType = currentQuestion.question_type || 'multiple_choice';
         if (qType === 'multiple_answer') {
           const ids = selectedOptionIdsRef.current || [];
@@ -239,7 +244,8 @@ export const PlaySession: React.FC = () => {
   const isAntiCheatActive = !!(
     session?.status === 'active' &&
     session?.current_stage === 'question' &&
-    !isCompleted &&
+    !isSessionFinished &&
+    !isParticipantCompleted &&
     (session?.anti_cheat_enabled ?? quiz?.anti_cheat_enabled)
   );
   const {
@@ -258,7 +264,7 @@ export const PlaySession: React.FC = () => {
   } = useFullscreen({
     required: !!(isAntiCheatActive && (session?.fullscreen_required ?? quiz?.fullscreen_required)),
     onExitFullscreen: () => {
-      if (!isCompleted && session?.status === 'active' && session?.current_stage === 'question') {
+      if (!isSessionFinished && !isParticipantCompleted && session?.status === 'active' && session?.current_stage === 'question') {
         triggerViolation('Keluar dari mode layar penuh (Fullscreen).');
       }
     }
@@ -431,9 +437,9 @@ export const PlaySession: React.FC = () => {
     }
   }, [liveStoreLeaderboard]);
 
-  // Fetch leaderboard when kuis is completed
+  // Fetch final leaderboard only when the session itself is completed/finished
   useEffect(() => {
-    if ((isCompleted || session?.status === 'completed' || session?.current_stage === 'finished') && quiz?.show_leaderboard && quiz?.show_final_result) {
+    if (isSessionFinished && quiz?.show_leaderboard && quiz?.show_final_result) {
       setLoadingLeaderboard(true);
       fetchLeaderboard()
         .then((res: any) => {
@@ -448,14 +454,14 @@ export const PlaySession: React.FC = () => {
           setLoadingLeaderboard(false);
         });
     }
-  }, [isCompleted, session?.status, session?.current_stage, quiz?.show_leaderboard, quiz?.show_final_result]);
+  }, [isSessionFinished, quiz?.show_leaderboard, quiz?.show_final_result]);
 
   // Ensure participant is marked completed when session finishes or completes
   useEffect(() => {
-    if ((session?.status === 'completed' || session?.current_stage === 'finished') && participant && !participant.is_completed) {
+    if (isSessionFinished && participant && !participant.is_completed) {
       submitFinalQuiz();
     }
-  }, [session?.status, session?.current_stage, participant?.is_completed]);
+  }, [isSessionFinished, participant?.is_completed]);
 
   // Fetch all options for post-submission review
   const fetchAllOptions = async () => {
@@ -521,7 +527,7 @@ export const PlaySession: React.FC = () => {
   // Prevent Refresh Guard
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (session?.status === 'active' && !isCompleted) {
+      if (session?.status === 'active' && !isSessionFinished && !isParticipantCompleted) {
         e.preventDefault();
         e.returnValue = 'Kuis sedang berjalan! Menyegarkan halaman akan membatalkan status partisipasi Anda.';
         return e.returnValue;
@@ -529,7 +535,7 @@ export const PlaySession: React.FC = () => {
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [session?.status, isCompleted]);
+  }, [session?.status, isSessionFinished, isParticipantCompleted]);
 
 
 
@@ -551,19 +557,19 @@ export const PlaySession: React.FC = () => {
   }, [showFeedback, hasAnswered, quiz?.show_question_result, quiz?.show_correct_answer, isAnswerCorrect, currentQuestion, questionStatus, skippedQuestions]);
 
   const handleSelectOption = (optionId: string) => {
-    if (hasAnswered || localTimer <= 0) return;
+    if (hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted) return;
     setSelectedOptionIds([optionId]);
   };
 
   const handleToggleMultipleOption = (optionId: string) => {
-    if (hasAnswered || localTimer <= 0) return;
+    if (hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted) return;
     setSelectedOptionIds(prev =>
       prev.includes(optionId) ? prev.filter(id => id !== optionId) : [...prev, optionId]
     );
   };
 
   const handleSelectOptionLegacy = async (optionId: string) => {
-    if (hasAnswered || localTimer <= 0) return;
+    if (hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted) return;
     await submitAnswer(optionId);
   };
 
@@ -597,7 +603,7 @@ export const PlaySession: React.FC = () => {
   };
 
   const handleExit = async () => {
-    if (session?.status === 'active' && !isCompleted) {
+    if (session?.status === 'active' && !isSessionFinished && !isParticipantCompleted) {
       const confirmRes = await showConfirm(
         'Tinggalkan Kuis',
         'Apakah Anda yakin ingin meninggalkan kuis? Poin Anda saat ini akan dibatalkan.',
@@ -1016,7 +1022,7 @@ export const PlaySession: React.FC = () => {
   // ============================================
   // POST-SUBMISSION REVIEW SCREEN
   // ============================================
-  if (showPostSubmitReview) {
+  if (showPostSubmitReview && isSessionFinished) {
     const showCorrectAnswer = quiz?.show_correct_answer !== false;
     const showExplanationSetting = quiz?.show_explanation !== false;
 
@@ -1189,9 +1195,9 @@ export const PlaySession: React.FC = () => {
     );
   }
 
-  // 2. Play session ended (Results/Podium screen)
-  if (isCompleted || session?.current_stage === 'finished' || session?.status === 'completed') {
-    console.log('[SYNC] PlaySession: Rendering completed/finished screen');
+  // 2. Play session ended (Results/Podium screen — ONLY when backend session is completed/finished)
+  if (isSessionFinished) {
+    console.log('[SYNC] PlaySession: Rendering session finished/completed screen');
     const isGameOver = isOutOfLives;
     const showFinalResultSetting = quiz?.show_final_result !== false;
     const showLeaderboardSetting = quiz?.show_leaderboard !== false;
@@ -1207,7 +1213,7 @@ export const PlaySession: React.FC = () => {
     const accuracyPercent = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 1000) / 10 : 0;
 
     return (
-      <div className="flex flex-col items-center justify-center min-h-[90vh] text-center p-4 max-w-md mx-auto space-y-6">
+      <div data-testid="final-result-screen" className="flex flex-col items-center justify-center min-h-[90vh] text-center p-4 max-w-md mx-auto space-y-6">
         <motion.div
           initial={{ scale: 0.95, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -1633,7 +1639,7 @@ export const PlaySession: React.FC = () => {
                 </span>
               </div>
               <p className="text-xs text-muted-foreground font-semibold mt-0.5">
-                Anda telah kehabisan nyawa. Kesempatan menjawab soal pada sesi ini telah berakhir.
+                Anda telah kehabisan nyawa. Kesempatan menjawab soal pada sesi ini telah berakhir. Menunggu Host menyelesaikan sesi untuk melihat hasil akhir.
               </p>
             </div>
           </div>
@@ -1746,11 +1752,29 @@ export const PlaySession: React.FC = () => {
           </div>
         )}
 
-        {/* Legacy Mode: Waiting for host message overlay */}
-        {!isSelfPaced && hasAnswered && localTimer > 0 && (
+        {/* Participant finished all questions while session is still active — wait for Host to finish session */}
+        {!isSelfPaced && isParticipantCompleted && !isSessionFinished && !isOutOfLives && session?.current_stage === 'question' && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
+            data-testid="waiting-session-finish-banner"
+            className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 max-w-md mx-auto shadow-sm"
+          >
+            <p className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
+              ✅ Jawaban Anda sudah tersimpan!
+            </p>
+            <p className="text-xs text-muted-foreground mt-1 font-medium">
+              Menunggu peserta lain dan Host menyelesaikan sesi kuis untuk menampilkan hasil akhir...
+            </p>
+          </motion.div>
+        )}
+
+        {/* Legacy Mode: Waiting for host message overlay (non-final questions) */}
+        {!isSelfPaced && !isParticipantCompleted && hasAnswered && localTimer > 0 && !isOutOfLives && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            data-testid="waiting-question-finish-banner"
             className="bg-primary/10 border border-primary/20 rounded-2xl p-4 max-w-md mx-auto"
           >
             <p className="text-sm font-extrabold text-primary animate-pulse">
@@ -1947,7 +1971,7 @@ export const PlaySession: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {currentOptions.map((opt) => {
               const isSelected = selectedOptionIds.includes(opt.id);
-              const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
+              const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted;
               const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
               const isTrue = opt.option_text.toLowerCase() === 'benar' || opt.option_text.toLowerCase() === 'true';
 
@@ -1998,7 +2022,7 @@ export const PlaySession: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {currentOptions.map((opt, idx) => {
                 const isSelected = selectedOptionIds.includes(opt.id);
-                const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
+                const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted;
                 const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
 
                 let buttonColor = colors[idx % 4];
@@ -2048,7 +2072,7 @@ export const PlaySession: React.FC = () => {
               })}
             </div>
 
-            {!isSelfPaced && !hasAnswered && localTimer > 0 && !isOutOfLives && (
+            {!isSelfPaced && !hasAnswered && localTimer > 0 && !isOutOfLives && !isParticipantCompleted && (
               <button
                 type="button"
                 onClick={() => submitAnswer({ optionIds: selectedOptionIds })}
@@ -2063,7 +2087,7 @@ export const PlaySession: React.FC = () => {
           <div className="space-y-6 max-w-2xl mx-auto">
             <div className="space-y-3 bg-card/45 p-6 rounded-3xl border border-border">
               {currentOptions.map((opt, idx) => {
-                const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
+                const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted;
                 const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
                 const matchedValue = matchingAnswers[opt.id] || '';
                 const isMatchedCorrect = matchedValue === opt.match_text;
@@ -2130,7 +2154,7 @@ export const PlaySession: React.FC = () => {
               })}
             </div>
 
-            {!isSelfPaced && !hasAnswered && localTimer > 0 && !isOutOfLives && (
+            {!isSelfPaced && !hasAnswered && localTimer > 0 && !isOutOfLives && !isParticipantCompleted && (
               <button
                 type="button"
                 onClick={() => submitAnswer({ matchingAnswers })}
@@ -2146,7 +2170,7 @@ export const PlaySession: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {currentOptions.map((opt, idx) => {
               const isSelected = selectedOptionIds.includes(opt.id);
-              const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives;
+              const isDisabled = hasAnswered || localTimer <= 0 || isOutOfLives || isParticipantCompleted;
               const shouldHighlight = session?.current_stage === 'question_result' || localTimer <= 0;
 
               let buttonColor = colors[idx % 4];
