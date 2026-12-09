@@ -77,8 +77,8 @@ export const LoginBackground: React.FC = () => {
               ? undefined
               : {
                   scale: [1, 1.04, 1],
-                  rotate: [-3, 3, -3],
-                  transition: { duration: 8, repeat: Infinity, ease: 'easeInOut' },
+                  rotate: [-6, 6, -6],
+                  transition: { duration: 3.5, repeat: Infinity, ease: 'easeInOut' },
                 }
           }
           className="absolute top-5 left-5 sm:top-8 sm:left-10 w-20 h-20 sm:w-28 sm:h-28"
@@ -110,7 +110,7 @@ export const LoginBackground: React.FC = () => {
 
         {/* Cloud 1 (Left-upper) */}
         <motion.div
-          animate={driftAnim(16, 15, 0)}
+          animate={driftAnim(24, 6.5, 0)}
           className="absolute top-16 left-24 sm:top-14 sm:left-40 w-28 sm:w-40 opacity-90"
         >
           <svg viewBox="0 0 160 76" className="w-full h-auto drop-shadow-sm">
@@ -123,7 +123,7 @@ export const LoginBackground: React.FC = () => {
 
         {/* Cloud 2 (Right-upper) */}
         <motion.div
-          animate={driftAnim(-18, 17, 1)}
+          animate={driftAnim(-26, 7.5, 0.4)}
           className="absolute top-12 right-6 sm:top-16 sm:right-20 w-32 sm:w-44 opacity-90"
         >
           <svg viewBox="0 0 180 82" className="w-full h-auto drop-shadow-sm">
@@ -136,7 +136,7 @@ export const LoginBackground: React.FC = () => {
 
         {/* Cloud 3 (Mid-right, desktop) */}
         <motion.div
-          animate={driftAnim(12, 19, 2)}
+          animate={driftAnim(20, 8.5, 0.8)}
           className="hidden md:block absolute top-36 right-1/4 w-32 opacity-75"
         >
           <svg viewBox="0 0 150 70" className="w-full h-auto">
@@ -156,7 +156,7 @@ export const LoginBackground: React.FC = () => {
               ? undefined
               : {
                   scale: [1, 1.03, 1],
-                  transition: { duration: 7, repeat: Infinity, ease: 'easeInOut' },
+                  transition: { duration: 3.2, repeat: Infinity, ease: 'easeInOut' },
                 }
           }
           className="absolute top-6 left-6 sm:top-10 sm:left-12 w-20 h-20 sm:w-24 sm:h-24"
@@ -181,8 +181,8 @@ export const LoginBackground: React.FC = () => {
                     opacity: [0.35, 1, 0.35],
                     scale: [0.85, 1.15, 0.85],
                     transition: {
-                      duration: 3.2,
-                      delay: star.delay,
+                      duration: 1.6,
+                      delay: star.delay * 0.5,
                       repeat: Infinity,
                       ease: 'easeInOut',
                     },
@@ -207,7 +207,7 @@ export const LoginBackground: React.FC = () => {
 
       {/* Left Flank: Hot Air Balloon, Paper Airplane & Playful School Icons */}
       <motion.div
-        animate={floatAnim(-12, 6.5, 0)}
+        animate={floatAnim(-15, 3.0, 0)}
         className="absolute top-[22%] left-2 sm:left-[5%] md:left-[7%] w-16 sm:w-24 md:w-28 opacity-85 sm:opacity-95"
       >
         <svg viewBox="0 0 120 155" className="w-full h-auto drop-shadow-md">
@@ -234,7 +234,7 @@ export const LoginBackground: React.FC = () => {
       </motion.div>
 
       <motion.div
-        animate={floatAnim(-8, 5.2, 0.8)}
+        animate={floatAnim(-11, 2.4, 0.3)}
         className="hidden sm:block absolute top-[46%] left-[3%] md:left-[8%] w-24 md:w-32 opacity-85"
       >
         <svg viewBox="0 0 140 80" className="w-full h-auto">
@@ -257,7 +257,7 @@ export const LoginBackground: React.FC = () => {
 
       {/* Subtle playful school doodles on left flank */}
       <motion.div
-        animate={floatAnim(-7, 7, 1.3)}
+        animate={floatAnim(-10, 3.2, 0.6)}
         className="hidden lg:block absolute top-[58%] left-[14%] w-16 opacity-80"
       >
         <svg viewBox="0 0 80 80" className="w-full h-auto drop-shadow-sm">
@@ -280,7 +280,7 @@ export const LoginBackground: React.FC = () => {
 
       {/* Right Flank: Cute Rocket, Open Storybook & School Doodles */}
       <motion.div
-        animate={floatAnim(-14, 6, 0.4)}
+        animate={floatAnim(-16, 2.6, 0.2)}
         className="absolute top-[20%] right-2 sm:right-[5%] md:right-[8%] w-16 sm:w-24 md:w-28 opacity-85 sm:opacity-95"
       >
         <svg viewBox="0 0 120 140" className="w-full h-auto drop-shadow-md">
@@ -303,7 +303,7 @@ export const LoginBackground: React.FC = () => {
       </motion.div>
 
       <motion.div
-        animate={floatAnim(-9, 5.8, 1.1)}
+        animate={floatAnim(-12, 2.8, 0.5)}
         className="hidden sm:block absolute top-[48%] right-[4%] md:right-[9%] w-20 md:w-24 opacity-85"
       >
         <svg viewBox="0 0 110 86" className="w-full h-auto drop-shadow-sm">
@@ -320,7 +320,7 @@ export const LoginBackground: React.FC = () => {
 
       {/* Playful ABC & Lightbulb Doodles on right flank */}
       <motion.div
-        animate={floatAnim(-6, 6.8, 1.6)}
+        animate={floatAnim(-9, 3.0, 0.7)}
         className="hidden lg:flex absolute top-[38%] right-[16%] flex-col items-center gap-1 opacity-75"
       >
         <span className="text-sm font-black tracking-widest text-rose-500/50 dark:text-rose-300/40">A B C</span>

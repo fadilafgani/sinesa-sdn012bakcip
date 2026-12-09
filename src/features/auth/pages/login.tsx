@@ -388,7 +388,7 @@ export const Login: React.FC = () => {
         </div>
 
         {/* Auth Box glass container */}
-        <div className="glass-panel bg-white/80 dark:bg-slate-900/80 rounded-3xl p-8 shadow-xl">
+        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-white/80 dark:border-slate-700/80 rounded-3xl p-8 shadow-xl">
           {/* Tab Switcher: Masuk | Daftar | Gabung Tamu */}
           <div className={`mb-6 grid ${allowGuestParticipants ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border`}>
             <button
@@ -761,7 +761,7 @@ export const Login: React.FC = () => {
 
         {/* Footer */}
         <div className="mt-8 text-center">
-          <p className="inline-block rounded-full bg-background/75 px-3.5 py-1 backdrop-blur-sm border border-border/40 text-xs text-muted-foreground font-semibold">
+          <p className="inline-block rounded-full bg-white/90 dark:bg-slate-900/90 px-3.5 py-1 backdrop-blur-sm border border-border/40 text-xs text-muted-foreground font-semibold">
             Untuk SDN 012 Babakan Ciparay dari Telkom University
           </p>
         </div>
