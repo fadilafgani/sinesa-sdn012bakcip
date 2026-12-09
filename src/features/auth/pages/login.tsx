@@ -11,6 +11,7 @@ import {
   AlertCircle, CheckCircle, Download, X, Hash, Gamepad2, Lock 
 } from 'lucide-react';
 import { ThemeToggle } from '@/shared/components/theme-toggle';
+import { LoginBackground } from '@/features/auth/components/login-background';
 import { usePlayStore } from '@/features/session/stores/play-store';
 import { useUiStore } from '@/shared/stores/ui-store';
 
@@ -294,9 +295,11 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+      <LoginBackground />
+
       {/* Theme toggle positioning */}
-      <div className="absolute top-4 right-4">
+      <div className="fixed top-4 right-4 z-20">
         <ThemeToggle />
       </div>
 
@@ -304,7 +307,7 @@ export const Login: React.FC = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
+        className="relative z-10 w-full max-w-md"
       >
         {/* PWA Install Banner */}
         {showInstallBanner && (
@@ -385,7 +388,7 @@ export const Login: React.FC = () => {
         </div>
 
         {/* Auth Box glass container */}
-        <div className="glass-panel rounded-3xl p-8 shadow-xl">
+        <div className="glass-panel bg-white/80 dark:bg-slate-900/80 rounded-3xl p-8 shadow-xl">
           {/* Tab Switcher: Masuk | Daftar | Gabung Tamu */}
           <div className={`mb-6 grid ${allowGuestParticipants ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border`}>
             <button
@@ -757,9 +760,11 @@ export const Login: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <p className="mt-8 text-center text-xs text-muted-foreground font-semibold">
-          Untuk SDN 012 Babakan Ciparay dari Telkom University
-        </p>
+        <div className="mt-8 text-center">
+          <p className="inline-block rounded-full bg-background/75 px-3.5 py-1 backdrop-blur-sm border border-border/40 text-xs text-muted-foreground font-semibold">
+            Untuk SDN 012 Babakan Ciparay dari Telkom University
+          </p>
+        </div>
       </motion.div>
     </div>
   );
