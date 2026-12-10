@@ -906,31 +906,31 @@ export const QuizEditor: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-mesh">
+    <div className="min-h-dvh px-4 py-5 sm:p-6 bg-mesh">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header toolbar */}
-        <div className="flex items-center justify-between border-b pb-4">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap border-b pb-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => navigate('/teacher/dashboard')}
-              className="p-2.5 rounded-xl border hover:bg-muted text-foreground transition"
+              className="p-2.5 rounded-xl border hover:bg-muted text-foreground transition shrink-0"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div>
-              <h1 className="text-2xl font-black text-foreground">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-black text-foreground truncate">
                 {isNew ? 'Buat Kuis Baru' : 'Edit Kuis'}
               </h1>
               <p className="text-xs text-muted-foreground">Konstruksi soal, media pendukung, dan kunci jawaban</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <ThemeToggle />
             <button
               type="button"
               onClick={handleSubmit(onSubmit, onInvalid)}
               disabled={loading}
-              className="flex items-center gap-2 rounded-2xl bg-primary text-primary-foreground px-5 py-3 font-bold text-sm shadow hover:bg-primary/95 disabled:opacity-50 transition"
+              className="flex items-center gap-2 rounded-2xl bg-primary text-primary-foreground px-4 sm:px-5 py-2.5 sm:py-3 font-bold text-sm shadow hover:bg-primary/95 disabled:opacity-50 transition"
             >
               <Save className="h-4 w-4" />
               Simpan Kuis
@@ -1404,7 +1404,7 @@ export const QuizEditor: React.FC = () => {
           <div className="lg:col-span-3 space-y-6">
             <div 
               key={questionFields[activeQuestionIndex]?.id || `question-panel-${activeQuestionIndex}`}
-              className="glass-panel p-8 rounded-3xl shadow-sm space-y-6"
+              className="glass-panel p-5 sm:p-8 rounded-3xl shadow-sm space-y-6"
             >
               <div className="flex items-center justify-between border-b pb-4 flex-wrap gap-2">
                 <div className="flex items-center gap-3">
@@ -1994,7 +1994,7 @@ export const QuizEditor: React.FC = () => {
 
       {showSuccessModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="glass-panel p-8 rounded-3xl w-full max-w-md text-center space-y-6 shadow-2xl border border-white/20 transform scale-100 transition-all duration-300">
+          <div className="glass-panel p-5 sm:p-8 rounded-3xl w-full max-w-md text-center space-y-6 shadow-2xl border border-white/20 transform scale-100 transition-all duration-300">
             <div className="h-16 w-16 bg-green-500/10 text-green-500 rounded-full flex items-center justify-center mx-auto border border-green-500/20">
               <CheckCircle2 className="h-10 w-10 animate-pulse" />
             </div>

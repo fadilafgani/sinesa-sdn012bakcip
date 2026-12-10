@@ -652,7 +652,7 @@ export const HostSession: React.FC = () => {
       <motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="glass-panel p-8 rounded-3xl w-full max-w-2xl space-y-6 shadow-xl border-primary/20"
+        className="glass-panel p-5 sm:p-8 rounded-3xl w-full max-w-2xl space-y-6 shadow-xl border-primary/20"
       >
         <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">
           Bergabung di Handphone / Laptop Anda
@@ -677,8 +677,8 @@ export const HostSession: React.FC = () => {
         {/* Large Code Display */}
         <div className="space-y-2 flex flex-col items-center">
           <span className="text-[10px] uppercase font-bold text-muted-foreground">KODE PIN MASUK</span>
-          <div className="flex items-center gap-4 justify-center bg-primary/5 px-8 py-3 rounded-2xl border border-primary/10 hover:border-primary/20 transition-all duration-300 group relative">
-            <h2 className="text-6xl font-black tracking-wider text-primary font-mono select-all">
+          <div className="flex items-center gap-3 sm:gap-4 justify-center bg-primary/5 px-4 sm:px-8 py-3 rounded-2xl border border-primary/10 hover:border-primary/20 transition-all duration-300 group relative">
+            <h2 className="text-4xl sm:text-6xl font-black tracking-wider text-primary font-mono select-all">
               {pinCode || '------'}
             </h2>
             <button
@@ -1256,7 +1256,7 @@ export const HostSession: React.FC = () => {
 
 
   return (
-    <div className="min-h-screen p-6">
+    <div className="min-h-dvh px-4 py-5 sm:p-6">
       {renderConnectionToast()}
       <div className="max-w-6xl mx-auto">
         <div className="flex items-center justify-between border-b pb-4 mb-6">

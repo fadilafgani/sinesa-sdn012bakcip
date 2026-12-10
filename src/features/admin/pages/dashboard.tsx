@@ -49,6 +49,20 @@ export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings'>('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const handleSelectTab = (tab: 'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings') => {
+    setActiveTab(tab);
+    setIsMobileSidebarOpen(false);
+  };
+
+  const handleToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setIsMobileSidebarOpen((prev) => !prev);
+    } else {
+      setIsSidebarCollapsed((prev) => !prev);
+    }
+  };
 
   // Zustand Admin Store selectors (RT-04, RT-06, RT-07)
   const stats = useAdminStore((s) => s.stats);
@@ -1048,118 +1062,143 @@ export const AdminDashboard: React.FC = () => {
   ];
 
   return (
-    <div className="flex h-screen w-screen bg-mesh overflow-hidden text-foreground">
+    <div className="flex h-dvh w-full bg-mesh overflow-hidden text-foreground relative">
+      {/* Mobile / PWA Backdrop */}
+      {isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
+          onClick={() => setIsMobileSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       {/* 1. SIDEBAR NAVIGATION */}
-      <div className={`bg-card/85 backdrop-blur-md flex flex-col justify-between shrink-0 z-10 transition-all duration-300 ${isSidebarCollapsed ? 'w-0 overflow-hidden border-none' : 'w-64 border-r border-border'}`}>
-        <div>
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[82vw] bg-card/95 backdrop-blur-md border-r border-border flex flex-col justify-between transition-all duration-300 ease-in-out ${
+          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        } lg:static lg:z-auto lg:translate-x-0 lg:bg-card/85 lg:shrink-0 ${
+          isSidebarCollapsed ? 'lg:w-0 lg:overflow-hidden lg:border-none' : 'lg:w-64'
+        }`}
+      >
+        <div className="flex flex-col flex-1 min-h-0">
           {/* Brand Header */}
-          <div className="p-6 border-b border-border flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-white border border-border/60 flex items-center justify-center p-1 shadow-md shadow-primary/10 shrink-0 overflow-hidden">
-              {settings.app_logo ? (
-                <img 
-                  data-testid="admin-brand-logo"
-                  src={settings.app_logo} 
-                  alt="Logo Aplikasi"
-                  className="h-8 w-8 object-contain"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/logo-sdn012.png';
-                  }}
-                />
-              ) : (
-                <span className="font-black text-primary text-xl">
-                  {(settings.app_name || 'S').charAt(0)}
+          <div className="p-5 sm:p-6 border-b border-border flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-2xl bg-white border border-border/60 flex items-center justify-center p-1 shadow-md shadow-primary/10 shrink-0 overflow-hidden">
+                {settings.app_logo ? (
+                  <img 
+                    data-testid="admin-brand-logo"
+                    src={settings.app_logo} 
+                    alt="Logo Aplikasi"
+                    className="h-8 w-8 object-contain"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = '/logo-sdn012.png';
+                    }}
+                  />
+                ) : (
+                  <span className="font-black text-primary text-xl">
+                    {(settings.app_name || 'S').charAt(0)}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <h1 data-testid="admin-brand-name" className="font-extrabold text-base tracking-tight leading-none text-foreground truncate">
+                  {settings.app_name || 'SINESA'} Admin
+                </h1>
+                <span className="text-[9px] text-muted-foreground font-black uppercase tracking-wider block mt-1 truncate max-w-[140px]">
+                  {settings.school_name || 'Control Center'}
                 </span>
-              )}
+              </div>
             </div>
-            <div>
-              <h1 data-testid="admin-brand-name" className="font-extrabold text-base tracking-tight leading-none text-foreground">
-                {settings.app_name || 'SINESA'} Admin
-              </h1>
-              <span className="text-[9px] text-muted-foreground font-black uppercase tracking-wider block mt-1 truncate max-w-[140px]">
-                {settings.school_name || 'Control Center'}
-              </span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsMobileSidebarOpen(false)}
+              className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 lg:hidden shrink-0"
+              aria-label="Tutup Menu"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Menu Items */}
-          <nav className="p-4 space-y-1">
+          <nav className="p-4 space-y-1 overflow-y-auto flex-1">
             <button
               data-testid="tab-dashboard"
-              onClick={() => setActiveTab('dashboard')}
+              onClick={() => handleSelectTab('dashboard')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
                 activeTab === 'dashboard'
                   ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <LayoutDashboard className="h-4.5 w-4.5" />
+              <LayoutDashboard className="h-4.5 w-4.5 shrink-0" />
               Dashboard
             </button>
             
             <button
               data-testid="tab-users"
-              onClick={() => setActiveTab('users')}
+              onClick={() => handleSelectTab('users')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
                 activeTab === 'users'
                   ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <Users className="h-4.5 w-4.5" />
+              <Users className="h-4.5 w-4.5 shrink-0" />
               Kelola Pengguna
             </button>
 
             <button
               data-testid="tab-quizzes"
-              onClick={() => setActiveTab('quizzes')}
+              onClick={() => handleSelectTab('quizzes')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
                 activeTab === 'quizzes'
                   ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <BookOpen className="h-4.5 w-4.5" />
+              <BookOpen className="h-4.5 w-4.5 shrink-0" />
               Kelola Kuis
             </button>
 
             <button
               data-testid="tab-logs"
-              onClick={() => setActiveTab('logs')}
+              onClick={() => handleSelectTab('logs')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
                 activeTab === 'logs'
                   ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <FileText className="h-4.5 w-4.5" />
+              <FileText className="h-4.5 w-4.5 shrink-0" />
               Log Aktivitas
             </button>
 
             <button
               data-testid="tab-settings"
-              onClick={() => setActiveTab('settings')}
+              onClick={() => handleSelectTab('settings')}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
                 activeTab === 'settings'
                   ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
                   : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
-              <Settings className="h-4.5 w-4.5" />
+              <Settings className="h-4.5 w-4.5 shrink-0" />
               Pengaturan Sistem
             </button>
           </nav>
         </div>
 
         {/* Sidebar Footer Account */}
-        <div className="p-4 border-t border-border bg-muted/20">
+        <div className="p-4 border-t border-border bg-muted/20 shrink-0">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <LazyImage 
                 src={adminProfile?.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=admin`}
                 alt="Admin Avatar"
-                className="h-9 w-9 rounded-xl border bg-background"
+                className="h-9 w-9 rounded-xl border bg-background shrink-0"
               />
-              <div className="text-left">
+              <div className="text-left min-w-0">
                 <p className="text-xs font-black text-foreground max-w-[110px] truncate leading-tight">
                   {adminProfile?.full_name || 'Admin SINESA'}
                 </p>
@@ -1171,28 +1210,28 @@ export const AdminDashboard: React.FC = () => {
             
             <button
               onClick={handleLogout}
-              className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 active:scale-95 transition"
+              className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 active:scale-95 transition shrink-0"
               title="Keluar"
             >
               <LogOut className="h-4 w-4" />
             </button>
           </div>
         </div>
-      </div>
+      </aside>
 
       {/* 2. MAIN LAYOUT */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Top Navbar */}
-        <header className="h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between px-8 shrink-0">
-          <div className="flex items-center gap-2.5">
+        <header className="min-h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap px-4 sm:px-6 lg:px-8 py-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-2 -ml-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50 transition active:scale-95 shrink-0"
-              title={isSidebarCollapsed ? "Tampilkan Sidebar" : "Sembunyikan Sidebar"}
+              onClick={handleToggleSidebar}
+              className="p-2 -ml-1 sm:-ml-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50 transition active:scale-95 shrink-0"
+              title="Buka / Tutup Menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <h2 className="text-lg font-black text-foreground tracking-tight capitalize">
+            <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight capitalize truncate">
               {activeTab === 'dashboard' && 'Dashboard Utama'}
               {activeTab === 'users' && 'Manajemen Pengguna'}
               {activeTab === 'quizzes' && 'Manajemen Kuis'}
@@ -1206,7 +1245,7 @@ export const AdminDashboard: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             {/* System sync indicator / manual trigger */}
             <button
               type="button"
@@ -1229,7 +1268,7 @@ export const AdminDashboard: React.FC = () => {
         </header>
 
         {/* Active Tab Panel Page Body */}
-        <main className="flex-1 overflow-y-auto p-8">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <AnimatePresence mode="wait">
             {loading ? (
               <div className="h-full w-full flex flex-col items-center justify-center space-y-4">

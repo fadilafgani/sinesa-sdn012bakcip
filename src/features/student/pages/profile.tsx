@@ -268,7 +268,7 @@ export const StudentProfile: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-mesh p-4 md:p-8">
+    <div className="min-h-dvh bg-mesh px-4 py-5 sm:p-6 md:p-8">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Top Navbar */}
         <div className="flex items-center justify-between pb-4 border-b border-border/50">

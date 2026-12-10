@@ -322,26 +322,26 @@ export const StudentDashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen p-6 bg-mesh">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="min-h-dvh px-4 py-5 sm:p-6 lg:p-8 bg-mesh">
+      <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
         
         {/* Navigation Bar */}
-        <div className="flex items-center justify-between border-b pb-5">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap border-b pb-4 sm:pb-5">
+          <div className="flex items-center gap-3 min-w-0">
             <img 
               data-testid="student-brand-logo"
               src={settings.app_logo || '/logo-sdn012.png'} 
               alt={`Logo ${settings.school_name || 'Sekolah'}`}
-              className="h-10 w-10 object-contain rounded-2xl bg-white p-1 shadow shadow-primary/10 border"
+              className="h-10 w-10 object-contain rounded-2xl bg-white p-1 shadow shadow-primary/10 border shrink-0"
               onError={(e) => {
                 (e.target as HTMLImageElement).src = '/logo-sdn012.png';
               }}
             />
-            <div>
-              <h1 data-testid="student-brand-name" className="text-xl font-bold text-foreground">
+            <div className="min-w-0">
+              <h1 data-testid="student-brand-name" className="text-lg sm:text-xl font-bold text-foreground truncate">
                 {settings.app_name || 'SINESA'} Siswa
               </h1>
-              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
+              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider truncate">
                 {settings.school_name ? `Portal Evaluasi • ${settings.school_name}` : 'Portal Evaluasi Belajar'}
               </p>
             </div>
@@ -398,7 +398,7 @@ export const StudentDashboard: React.FC = () => {
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            className="glass-panel p-8 rounded-3xl shadow-lg border-amber-500/10 space-y-6 md:mt-6"
+            className="glass-panel p-5 sm:p-8 rounded-3xl shadow-lg border-amber-500/10 space-y-5 sm:space-y-6 md:mt-6"
           >
             <div className="text-center space-y-2">
               <PlayCircle className="h-12 w-12 text-primary mx-auto animate-pulse" />

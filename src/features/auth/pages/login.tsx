@@ -399,7 +399,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden p-4">
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-6">
       <LoginBackground />
 
       {/* Theme toggle positioning */}
@@ -492,7 +492,7 @@ export const Login: React.FC = () => {
         </div>
 
         {/* Auth Box glass container */}
-        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-white/80 dark:border-slate-700/80 rounded-3xl p-8 shadow-xl">
+        <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-white/80 dark:border-slate-700/80 rounded-3xl p-5 sm:p-8 shadow-xl">
           {/* Tab Switcher: Masuk | Daftar | Gabung Tamu */}
           <div className={`mb-6 grid ${allowGuestParticipants ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border`}>
             <button

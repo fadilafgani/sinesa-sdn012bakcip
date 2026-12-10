@@ -2,6 +2,7 @@ import { apiClient } from '@/core/api-client';
 import { safeCall } from '@/shared/services/base.service';
 import type { ServiceResponse } from '@/shared/services/base.service';
 import type { Answer } from '@/types';
+import { fetchAuthenticatedBlob, triggerBrowserBlobDownload } from '@/shared/utils/export';
 
 export const AnswerService = {
   async getAnswersForSession(sessionId: string): Promise<ServiceResponse<Answer[]>> {
@@ -37,5 +38,31 @@ export const AnswerService = {
     return safeCall<Answer[]>(
       apiClient.get<Answer[]>('/answers', { params: { participant_ids: participantIds.join(',') } })
     );
+  },
+
+  async downloadSessionResultsExcel(
+    sessionId: string,
+    filenameBase?: string,
+    participantId?: string
+  ): Promise<{ success: boolean; error?: string }> {
+    const apiBase = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+    const params = new URLSearchParams({
+      session_id: sessionId,
+      export: 'xlsx',
+    });
+    if (participantId) {
+      params.set('participant_id', participantId);
+    }
+
+    const res = await fetchAuthenticatedBlob(`${apiBase}/answers?${params.toString()}`, {
+      method: 'GET',
+    });
+    if (!res.ok || !res.blob) {
+      return { success: false, error: res.error || 'Gagal mengunduh file Excel hasil kuis.' };
+    }
+
+    const baseName = (filenameBase || 'hasil-jawaban').replace(/\.xlsx$/i, '');
+    triggerBrowserBlobDownload(res.blob, `${baseName}.xlsx`);
+    return { success: true };
   }
 };

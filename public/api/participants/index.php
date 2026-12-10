@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/request.php';
+require_once __DIR__ . '/../utils/user_schema.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/jwt.php';
 require_once __DIR__ . '/../middleware/auth.php';
@@ -184,6 +185,130 @@ try {
         $action = sanitize_string($_GET['action'] ?? '');
         $sessionIdsParam = $_GET['session_ids'] ?? null;
         $withDetails = !empty($_GET['details']) || !empty($_GET['with_quiz']);
+
+        // 0. Teacher/Admin Student Attempt History (scoped strictly to teacher's quizzes/hosted sessions)
+        if ($action === 'teacher_history') {
+            $auth = require_role(['teacher', 'admin']);
+            $userId = (string)($auth['sub'] ?? '');
+            $userRole = (string)($auth['role'] ?? '');
+            ensure_user_import_schema($pdo);
+
+            $quizIdFilter = sanitize_string($_GET['quiz_id'] ?? '');
+            $studentIdFilter = sanitize_string($_GET['student_id'] ?? '');
+            $searchFilter = sanitize_string($_GET['search'] ?? '');
+
+            // If filtering by specific quiz_id as teacher, enforce quiz ownership (or hosted session)
+            if ($quizIdFilter !== '' && $userRole === 'teacher') {
+                $qStmt = $pdo->prepare("SELECT teacher_id FROM quizzes WHERE id = :qid LIMIT 1");
+                $qStmt->execute([':qid' => $quizIdFilter]);
+                $qRow = $qStmt->fetch(PDO::FETCH_ASSOC);
+                if (!$qRow) {
+                    send_error_response('Kuis tidak ditemukan.', 404);
+                }
+                if ((string)$qRow['teacher_id'] !== $userId) {
+                    $hStmt = $pdo->prepare("SELECT 1 FROM quiz_sessions WHERE quiz_id = :qid AND host_id = :uid LIMIT 1");
+                    $hStmt->execute([':qid' => $quizIdFilter, ':uid' => $userId]);
+                    if (!$hStmt->fetch()) {
+                        send_error_response('Akses ditolak. Anda tidak memiliki izin memantau riwayat kuis ini.', 403);
+                    }
+                }
+            }
+
+            $where = ['1=1'];
+            $params = [];
+
+            if ($userRole === 'teacher') {
+                $where[] = '(q.teacher_id = :auth_uid OR s.host_id = :auth_uid_host)';
+                $params[':auth_uid'] = $userId;
+                $params[':auth_uid_host'] = $userId;
+            }
+            if ($quizIdFilter !== '') {
+                $where[] = 'q.id = :quiz_id';
+                $params[':quiz_id'] = $quizIdFilter;
+            }
+            if ($studentIdFilter !== '') {
+                $where[] = 'p.student_id = :student_id';
+                $params[':student_id'] = $studentIdFilter;
+            }
+            if ($searchFilter !== '') {
+                $like = '%' . $searchFilter . '%';
+                $where[] = '(p.display_name LIKE :q1 OR pr.email LIKE :q2 OR pr.class_name LIKE :q3 OR q.title LIKE :q4)';
+                $params[':q1'] = $like;
+                $params[':q2'] = $like;
+                $params[':q3'] = $like;
+                $params[':q4'] = $like;
+            }
+
+            $whereSql = implode(' AND ', $where);
+            $stmt = $pdo->prepare("
+                SELECT
+                    p.id AS participant_id,
+                    p.session_id,
+                    p.student_id,
+                    p.display_name,
+                    p.score,
+                    p.violation_count,
+                    p.is_completed,
+                    p.joined_at,
+                    pr.email AS student_email,
+                    pr.class_name AS class_name,
+                    s.status AS session_status,
+                    s.quiz_mode,
+                    s.created_at AS session_created_at,
+                    s.completed_at AS session_completed_at,
+                    q.id AS quiz_id,
+                    q.title AS quiz_title,
+                    q.subject AS quiz_subject,
+                    (SELECT COUNT(*) FROM questions qq WHERE qq.quiz_id = q.id) AS total_questions,
+                    (SELECT COALESCE(SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END), 0) FROM answers a WHERE a.participant_id = p.id) AS correct_count,
+                    (SELECT COALESCE(SUM(CASE WHEN a.is_correct = 0 THEN 1 ELSE 0 END), 0) FROM answers a WHERE a.participant_id = p.id) AS incorrect_count
+                FROM participants p
+                INNER JOIN quiz_sessions s ON p.session_id = s.id
+                INNER JOIN quizzes q ON s.quiz_id = q.id
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE {$whereSql}
+                ORDER BY p.joined_at DESC
+                LIMIT 500
+            ");
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $items = array_map(function (array $row): array {
+                $totalQ = (int)($row['total_questions'] ?? 0);
+                $correct = (int)($row['correct_count'] ?? 0);
+                $incorrect = (int)($row['incorrect_count'] ?? 0);
+                $unanswered = max(0, $totalQ - ($correct + $incorrect));
+                $accuracy = $totalQ > 0 ? round(($correct / $totalQ) * 100, 1) : 0.0;
+
+                return [
+                    'participant_id'       => (string)$row['participant_id'],
+                    'session_id'           => (string)$row['session_id'],
+                    'quiz_id'              => (string)$row['quiz_id'],
+                    'quiz_title'           => (string)$row['quiz_title'],
+                    'quiz_subject'         => $row['quiz_subject'] !== null ? (string)$row['quiz_subject'] : null,
+                    'quiz_mode'            => (string)($row['quiz_mode'] ?? 'serius'),
+                    'session_status'       => (string)($row['session_status'] ?? 'lobby'),
+                    'session_created_at'   => (string)$row['session_created_at'],
+                    'session_completed_at' => $row['session_completed_at'] !== null ? (string)$row['session_completed_at'] : null,
+                    'student_id'           => $row['student_id'] !== null ? (string)$row['student_id'] : null,
+                    'display_name'         => (string)$row['display_name'],
+                    'student_email'        => $row['student_email'] !== null ? (string)$row['student_email'] : null,
+                    'class_name'           => $row['class_name'] !== null ? (string)$row['class_name'] : null,
+                    'student_type'         => !empty($row['student_id']) ? 'Akun Terdaftar' : 'Tamu',
+                    'score'                => (int)($row['score'] ?? 0),
+                    'is_completed'         => (bool)($row['is_completed'] ?? 0),
+                    'violation_count'      => (int)($row['violation_count'] ?? 0),
+                    'joined_at'            => (string)$row['joined_at'],
+                    'total_questions'      => $totalQ,
+                    'correct_count'        => $correct,
+                    'incorrect_count'      => $incorrect,
+                    'unanswered_count'     => $unanswered,
+                    'accuracy'             => (float)$accuracy,
+                ];
+            }, $rows);
+
+            send_success_response($items);
+        }
 
         // 1. Participant with Quiz Details (for post-quiz summary & review)
         if ($id !== '' && $withDetails) {

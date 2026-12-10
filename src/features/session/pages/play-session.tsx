@@ -619,8 +619,8 @@ export const PlaySession: React.FC = () => {
   // Rejection screen when guest access is disabled (UAT-033)
   if (!profile && !allowGuestParticipants) {
     return (
-      <div data-testid="guest-rejection-screen" className="flex h-screen items-center justify-center bg-mesh p-4">
-        <div className="glass-panel p-8 rounded-3xl max-w-md w-full border border-destructive/25 space-y-4 text-center shadow-xl">
+      <div data-testid="guest-rejection-screen" className="flex min-h-dvh items-center justify-center bg-mesh p-4">
+        <div className="glass-panel p-5 sm:p-8 rounded-3xl max-w-md w-full border border-destructive/25 space-y-4 text-center shadow-xl">
           <div className="h-14 w-14 bg-destructive/10 border border-destructive/30 rounded-2xl flex items-center justify-center mx-auto text-destructive">
             <AlertCircle className="h-7 w-7" />
           </div>
@@ -646,8 +646,8 @@ export const PlaySession: React.FC = () => {
   // Inline Join Form if user accessed /student/play-session without PIN/name (UAT-033)
   if (!session && (!pin || !name) && !playError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-mesh p-4">
-        <div className="glass-panel p-8 rounded-3xl max-w-md w-full space-y-6 shadow-xl border border-primary/20">
+      <div className="flex min-h-dvh items-center justify-center bg-mesh p-4">
+        <div className="glass-panel p-5 sm:p-8 rounded-3xl max-w-md w-full space-y-6 shadow-xl border border-primary/20">
           <div className="text-center space-y-2">
             <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary mx-auto mb-2">
               <span className="text-2xl">🎮</span>
@@ -963,12 +963,12 @@ export const PlaySession: React.FC = () => {
   // 1.5. Countdown Screen (Synchronized 3-2-1 shared with Host)
   if (isCountdownActive) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-mesh p-4">
+      <div className="flex min-h-dvh w-full items-center justify-center bg-mesh p-4">
         {renderConnectionToast()}
         <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="glass-panel p-12 rounded-3xl w-full max-w-md space-y-6 shadow-xl border-primary/20 flex flex-col items-center justify-center text-center"
+          className="glass-panel p-6 sm:p-12 rounded-3xl w-full max-w-md space-y-6 shadow-xl border-primary/20 flex flex-col items-center justify-center text-center"
         >
           <span className="text-xs uppercase font-bold text-muted-foreground tracking-widest block mb-2 animate-pulse">
             Persiapan Soal {(session?.current_question_index ?? 0) + 1}
@@ -979,7 +979,7 @@ export const PlaySession: React.FC = () => {
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 1.5, opacity: 0 }}
             transition={{ duration: 0.5 }}
-            className="text-8xl font-black text-primary font-mono"
+            className="text-7xl sm:text-8xl font-black text-primary font-mono"
           >
             {countdown > 0 ? countdown : '🏁'}
           </motion.div>
