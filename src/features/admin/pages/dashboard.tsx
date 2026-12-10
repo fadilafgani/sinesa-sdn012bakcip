@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/features/auth/stores/auth-store';
-import { AdminService } from '@/features/admin/services/admin.service';
+import { AdminService, type PasswordResetRequest, type ApprovedResetCodeResponse } from '@/features/admin/services/admin.service';
 import { QuizService } from '@/features/quiz/services/quiz.service';
 import { SessionService } from '@/features/session/services/session.service';
 import type { Profile, UserRole, Quiz, QuizSession, ActivityLog, UserSession, Notification } from '@/types';
@@ -167,6 +167,49 @@ export const AdminDashboard: React.FC = () => {
   const [logPage, setLogPage] = useState(1);
   const logsPerPage = 10;
   const [showImportUsersModal, setShowImportUsersModal] = useState(false);
+
+  // Password Recovery Requests Modal states (Opsi 1)
+  const [passwordResetRequests, setPasswordResetRequests] = useState<PasswordResetRequest[]>([]);
+  const [showPasswordResetsModal, setShowPasswordResetsModal] = useState(false);
+  const [resetActionLoadingId, setResetActionLoadingId] = useState<string | null>(null);
+  const [lastApprovedCode, setLastApprovedCode] = useState<ApprovedResetCodeResponse | null>(null);
+
+  const loadPasswordResetRequests = async () => {
+    if (isMock) return;
+    const res = await AdminService.getPasswordResetRequests();
+    if (res.success && res.data) {
+      setPasswordResetRequests(res.data);
+    }
+  };
+
+  const handleApproveResetRequest = async (reqId: string) => {
+    setResetActionLoadingId(reqId);
+    try {
+      const res = await AdminService.approvePasswordReset({ id: reqId });
+      if (!res.success || !res.data) {
+        showError('Gagal', res.error?.message || 'Gagal menyetujui permintaan pemulihan.');
+        return;
+      }
+      setLastApprovedCode(res.data);
+      await loadPasswordResetRequests();
+    } finally {
+      setResetActionLoadingId(null);
+    }
+  };
+
+  const handleRejectResetRequest = async (reqId: string) => {
+    setResetActionLoadingId(reqId);
+    try {
+      const res = await AdminService.rejectPasswordReset(reqId);
+      if (!res.success) {
+        showError('Gagal', res.error?.message || 'Gagal menolak permintaan pemulihan.');
+        return;
+      }
+      await loadPasswordResetRequests();
+    } finally {
+      setResetActionLoadingId(null);
+    }
+  };
 
   // Initialize and load data
   const loadAdminData = async () => {
@@ -406,6 +449,9 @@ export const AdminDashboard: React.FC = () => {
         // Fetch system settings via unified store
         const freshSettings = await useSettingsStore.getState().fetchSettings(true);
         setSettings(freshSettings);
+
+        // Fetch password recovery requests
+        await loadPasswordResetRequests();
 
         // User sessions fallback
         setUserSessions([]);
@@ -1507,8 +1553,31 @@ export const AdminDashboard: React.FC = () => {
                         </select>
                       </div>
 
-                      {/* Action buttons: Import Excel + Add user */}
+                      {/* Action buttons: Reset Requests + Import Excel + Add user */}
                       <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+                        {!isMock && (
+                          <button
+                            type="button"
+                            data-testid="btn-password-reset-requests"
+                            onClick={() => {
+                              setLastApprovedCode(null);
+                              void loadPasswordResetRequests();
+                              setShowPasswordResetsModal(true);
+                            }}
+                            className="flex items-center gap-2 rounded-2xl bg-card border border-border hover:bg-muted text-foreground font-bold text-xs px-4 py-3 shadow-sm active:scale-95 transition"
+                          >
+                            <Key className="h-4 w-4 text-primary" />
+                            <span>Permintaan Reset</span>
+                            {passwordResetRequests.filter(r => r.status === 'pending').length > 0 && (
+                              <span
+                                data-testid="badge-pending-resets"
+                                className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white"
+                              >
+                                {passwordResetRequests.filter(r => r.status === 'pending').length}
+                              </span>
+                            )}
+                          </button>
+                        )}
                         {!isMock && (
                           <button
                             type="button"
@@ -2867,6 +2936,163 @@ export const AdminDashboard: React.FC = () => {
             await useAdminStore.getState().fetchStats(true);
           }}
         />
+      )}
+
+      {/* Password Recovery Requests Modal (Opsi 1: Admin-Approved One-Time Code) */}
+      {showPasswordResetsModal && (
+        <div
+          data-testid="admin-password-resets-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="glass-panel w-full max-w-3xl max-h-[90vh] flex flex-col rounded-3xl shadow-2xl border border-border bg-background overflow-hidden my-auto"
+          >
+            <div className="flex items-center justify-between border-b border-border p-5 bg-card/60 shrink-0">
+              <div className="flex items-center gap-2.5 text-left">
+                <div className="h-9 w-9 rounded-2xl bg-primary/15 border border-primary/25 flex items-center justify-center text-primary">
+                  <Key className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-foreground">Permintaan Pemulihan Kata Sandi (Guru &amp; Murid)</h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    Setujui untuk membuat kode sekali pakai berumur 30 menit. Admin tidak mengetahui kata sandi baru pengguna.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPasswordResetsModal(false)}
+                className="p-1.5 rounded-xl hover:bg-accent text-muted-foreground hover:text-foreground transition"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1 space-y-4 text-left">
+              {lastApprovedCode && (
+                <div className="rounded-2xl border-2 border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-300">
+                      Kode Pemulihan Sekali Pakai untuk {lastApprovedCode.full_name} ({lastApprovedCode.email})
+                    </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                      Berlaku {lastApprovedCode.expires_in_minutes} menit • 1x pakai
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-background/80 border border-border rounded-xl px-4 py-2.5">
+                    <code
+                      data-testid="generated-recovery-code"
+                      className="text-lg font-black font-mono tracking-widest text-foreground"
+                    >
+                      {lastApprovedCode.recovery_code}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(lastApprovedCode.recovery_code);
+                        showSuccess('Tersalin', 'Kode pemulihan disalin ke clipboard.');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 transition"
+                    >
+                      Salin Kode
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Berikan kode ini secara langsung kepada pengguna yang bersangkutan. Kode tidak disimpan dalam bentuk asli di server.
+                  </p>
+                </div>
+              )}
+
+              {passwordResetRequests.length === 0 ? (
+                <div className="py-10 text-center text-xs text-muted-foreground italic border border-dashed rounded-2xl">
+                  Belum ada permintaan pemulihan kata sandi dari Guru atau Murid.
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-border overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-muted/60 border-b border-border text-[10px] uppercase font-black text-muted-foreground">
+                        <tr>
+                          <th className="px-4 py-3">Pengguna</th>
+                          <th className="px-4 py-3">Peran</th>
+                          <th className="px-4 py-3">Status</th>
+                          <th className="px-4 py-3">Diajukan</th>
+                          <th className="px-4 py-3 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/70">
+                        {passwordResetRequests.map((req) => (
+                          <tr key={req.id} className="hover:bg-muted/10">
+                            <td className="px-4 py-3">
+                              <span className="font-bold text-foreground block">{req.full_name}</span>
+                              <span className="text-[11px] text-muted-foreground">{req.email}</span>
+                            </td>
+                            <td className="px-4 py-3 uppercase font-bold text-[10px]">
+                              {req.role === 'teacher' ? 'Guru' : 'Murid'}
+                              {req.class_name ? ` • ${req.class_name}` : ''}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
+                                req.status === 'pending'
+                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                  : req.status === 'approved'
+                                    ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30'
+                                    : req.status === 'used'
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                      : 'bg-muted text-muted-foreground border-border'
+                              }`}>
+                                {req.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-[11px] text-muted-foreground font-mono">
+                              {new Date(req.created_at).toLocaleString('id-ID')}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {(req.status === 'pending' || req.status === 'approved') && (
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    data-testid="btn-approve-reset"
+                                    disabled={resetActionLoadingId === req.id}
+                                    onClick={() => handleApproveResetRequest(req.id)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition disabled:opacity-50"
+                                  >
+                                    {req.status === 'approved' ? 'Buat Ulang Kode' : 'Setujui & Buat Kode'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-testid="btn-reject-reset"
+                                    disabled={resetActionLoadingId === req.id}
+                                    onClick={() => handleRejectResetRequest(req.id)}
+                                    className="px-2.5 py-1.5 rounded-xl border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 text-[11px] font-bold transition disabled:opacity-50"
+                                  >
+                                    Tolak
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-border p-4 bg-card/60 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowPasswordResetsModal(false)}
+                className="px-5 py-2 rounded-2xl border border-border bg-card hover:bg-accent text-xs font-bold transition"
+              >
+                Tutup
+              </button>
+            </div>
+          </motion.div>
+        </div>
       )}
     </div>
   );

@@ -25,9 +25,26 @@ if (empty($input)) {
 
 $identifier = trim(sanitize_string($input['email'] ?? ($input['username'] ?? '')));
 $password = (string)($input['password'] ?? '');
+$rawRole = strtolower(trim(sanitize_string((string)($input['role'] ?? ''))));
 
 if ($identifier === '' || $password === '') {
     send_error_response('Email / Nama Pengguna dan kata sandi wajib diisi.', 400);
+}
+
+$requestedRole = null;
+if ($rawRole !== '') {
+    $roleMap = [
+        'admin'   => 'admin',
+        'guru'    => 'teacher',
+        'teacher' => 'teacher',
+        'murid'   => 'student',
+        'siswa'   => 'student',
+        'student' => 'student',
+    ];
+    if (!isset($roleMap[$rawRole])) {
+        send_error_response('Peran pengguna yang dipilih tidak valid.', 400);
+    }
+    $requestedRole = $roleMap[$rawRole];
 }
 
 $pdo = get_db();
@@ -46,6 +63,11 @@ try {
 
     if (isset($user['status']) && $user['status'] === 'inactive') {
         send_error_response('Akun Anda sedang dinonaktifkan. Hubungi Administrator.', 403);
+    }
+
+    $actualRole = strtolower((string)($user['role'] ?? ''));
+    if ($requestedRole !== null && $requestedRole !== $actualRole) {
+        send_error_response('Peran yang dipilih tidak sesuai dengan akun Anda. Silakan pilih peran yang benar.', 403);
     }
 
     // 1. Generate Access Token (15 Minutes)

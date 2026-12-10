@@ -35,6 +35,7 @@ export const StudentProfile: React.FC = () => {
   const [email, setEmail] = useState(profile?.email || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatar_url || '');
 
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -111,6 +112,7 @@ export const StudentProfile: React.FC = () => {
       setUsername(profile.username || '');
       setEmail(profile.email || '');
       setAvatarUrl(profile.avatar_url || '');
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setFormError(null);
@@ -145,6 +147,10 @@ export const StudentProfile: React.FC = () => {
     }
 
     if (newPassword) {
+      if (!isMock && !currentPassword) {
+        setFormError('Kata sandi saat ini wajib diisi untuk mengubah kata sandi.');
+        return;
+      }
       if (newPassword.length < 6) {
         setFormError('Kata sandi baru minimal harus 6 karakter.');
         return;
@@ -210,6 +216,7 @@ export const StudentProfile: React.FC = () => {
 
       if (newPassword) {
         payload.password = newPassword;
+        payload.current_password = currentPassword;
       }
 
       const res = await ProfileService.updateProfile(profile.id, payload);
@@ -245,6 +252,7 @@ export const StudentProfile: React.FC = () => {
         );
       }
 
+      setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setFormSuccess('Profil berhasil disimpan dan diperbarui!');
@@ -455,6 +463,23 @@ export const StudentProfile: React.FC = () => {
               <p className="text-xs text-muted-foreground mb-4">
                 Kosongkan bidang di bawah jika Anda tidak ingin mengubah kata sandi akun.
               </p>
+
+              <div className="mb-4">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                  Kata Sandi Saat Ini
+                </label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <input
+                    data-testid="input-current-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi saat ini..."
+                    className="w-full rounded-2xl border border-border bg-background/50 pl-10 pr-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>

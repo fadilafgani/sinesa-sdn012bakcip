@@ -110,6 +110,33 @@ export interface ImportResultRow {
   errors: string[];
 }
 
+export interface PasswordResetRequest {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: 'teacher' | 'student';
+  class_name: string | null;
+  status: 'pending' | 'approved' | 'used' | 'expired' | 'rejected';
+  attempts: number;
+  max_attempts: number;
+  approved_by: string | null;
+  approved_at: string | null;
+  expires_at: string | null;
+  used_at: string | null;
+  created_at: string;
+}
+
+export interface ApprovedResetCodeResponse {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  role: 'teacher' | 'student';
+  recovery_code: string;
+  expires_in_minutes: number;
+}
+
 export interface ImportExecuteResponse {
   mode: 'import';
   summary: {
@@ -315,5 +342,38 @@ export const AdminService = {
       : 'laporan_validasi_import_pengguna_sinesa.xlsx';
     triggerBrowserBlobDownload(res.blob, filename);
     return { success: true };
+  },
+
+  /**
+   * List teacher & student password recovery requests
+   */
+  async getPasswordResetRequests(): Promise<ServiceResponse<PasswordResetRequest[]>> {
+    return safeCall<PasswordResetRequest[]>(
+      apiClient.get<PasswordResetRequest[]>('/admin/password-resets')
+    );
+  },
+
+  /**
+   * Approve request (or proactively issue one-time code for teacher/student)
+   */
+  async approvePasswordReset(payload: { id?: string; user_id?: string }): Promise<ServiceResponse<ApprovedResetCodeResponse>> {
+    return safeCall<ApprovedResetCodeResponse>(
+      apiClient.post<ApprovedResetCodeResponse>('/admin/password-resets', {
+        action: 'approve',
+        ...payload,
+      })
+    );
+  },
+
+  /**
+   * Reject a pending password recovery request
+   */
+  async rejectPasswordReset(id: string): Promise<ServiceResponse<{ id: string; status: string }>> {
+    return safeCall<{ id: string; status: string }>(
+      apiClient.post<{ id: string; status: string }>('/admin/password-resets', {
+        action: 'reject',
+        id,
+      })
+    );
   }
 };

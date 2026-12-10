@@ -41,8 +41,11 @@ export const ProfileService = {
   /**
    * Update profile by ID or current user profile
    */
-  async updateProfile(id: string, updates: Partial<Profile> & { password?: string }): Promise<ServiceResponse<Profile>> {
-    console.log('[SYNC] ProfileService.updateProfile', { id, updates });
+  async updateProfile(id: string, updates: Partial<Profile> & { password?: string; current_password?: string }): Promise<ServiceResponse<Profile>> {
+    const safeUpdates = { ...updates };
+    if (safeUpdates.password) safeUpdates.password = '***';
+    if (safeUpdates.current_password) safeUpdates.current_password = '***';
+    console.log('[SYNC] ProfileService.updateProfile', { id, updates: safeUpdates });
     return safeCall<Profile>(
       apiClient.put<Profile>('/profile', updates, {
         params: { id }

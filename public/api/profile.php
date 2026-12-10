@@ -205,15 +205,26 @@ try {
             }
         }
 
-        // Password Update
+        // Password Update (Non-admin users MUST verify current_password)
+        $passwordChanged = false;
         if (!empty($input['password'])) {
             $newPass = (string)$input['password'];
-            if (strlen($newPass) < 6) {
-                send_error_response('Kata sandi baru minimal harus 6 karakter.', 400);
+            if ($currentUserRole !== 'admin') {
+                $currentPass = (string)($input['current_password'] ?? '');
+                if ($currentPass === '') {
+                    send_error_response('Kata sandi saat ini wajib diisi untuk mengubah kata sandi.', 400);
+                }
+                if (!password_verify($currentPass, (string)$existing['password_hash'])) {
+                    send_error_response('Kata sandi saat ini tidak sesuai.', 403);
+                }
+            }
+            if (strlen($newPass) < 6 || strlen($newPass) > 128) {
+                send_error_response('Kata sandi baru harus terdiri dari 6 hingga 128 karakter.', 400);
             }
             $hash = password_hash($newPass, PASSWORD_BCRYPT, ['cost' => 10]);
             $fields[] = "`password_hash` = :pass_hash";
             $params[':pass_hash'] = $hash;
+            $passwordChanged = true;
         }
 
         if (empty($fields)) {
@@ -225,6 +236,21 @@ try {
 
         $updateStmt = $pdo->prepare("UPDATE profiles SET {$setSql} WHERE id = :id");
         $updateStmt->execute($params);
+
+        if ($passwordChanged) {
+            try {
+                $logStmt = $pdo->prepare("
+                    INSERT INTO activity_logs (id, user_id, action, details, created_at)
+                    VALUES (:id, :uid, 'CHANGE_PASSWORD', 'Pengguna memperbarui kata sandi akun secara mandiri', NOW())
+                ");
+                $logStmt->execute([
+                    ':id'  => generate_uuid(),
+                    ':uid' => $targetId,
+                ]);
+            } catch (\Throwable $t) {
+                error_log('[PROFILE_CHANGE_PWD_LOG_ERROR] ' . $t->getMessage());
+            }
+        }
 
         // Fetch refreshed record
         $refreshedStmt = $pdo->prepare("SELECT * FROM profiles WHERE id = :id LIMIT 1");

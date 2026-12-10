@@ -6,9 +6,9 @@ import { useSettingsStore } from '@/features/settings';
 import { apiClient } from '@/core/api-client';
 import type { UserRole } from '@/types';
 import { motion } from 'framer-motion';
-import { 
-  KeyRound, Mail, User, Shield, GraduationCap, School, 
-  AlertCircle, CheckCircle, Download, X, Hash, Gamepad2, Lock 
+import {
+  KeyRound, Mail, User, Shield, GraduationCap, School,
+  AlertCircle, CheckCircle, Download, X, Hash, Gamepad2, Lock
 } from 'lucide-react';
 import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { LoginBackground } from '@/features/auth/components/login-background';
@@ -24,13 +24,12 @@ export const Login: React.FC = () => {
 
   const [authTab, setAuthTab] = useState<'login' | 'register' | 'guest'>('login');
   const isSignUp = authTab === 'register';
-  const setIsSignUp = (val: boolean) => setAuthTab(val ? 'register' : 'login');
 
   const [role, setRole] = useState<UserRole>('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  
+
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,6 +39,94 @@ export const Login: React.FC = () => {
   const [guestDisplayName, setGuestDisplayName] = useState('');
   const [guestLoading, setGuestLoading] = useState(false);
   const [guestError, setGuestError] = useState<string | null>(null);
+
+  // Forgot Password / Recovery Modal states (Opsi 1: Admin-Approved One-Time Code)
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  const [recoveryTab, setRecoveryTab] = useState<'request' | 'confirm'>('request');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoveryInfo, setRecoveryInfo] = useState<string | null>(null);
+
+  const openRecoveryModal = () => {
+    setRecoveryEmail(email || '');
+    setRecoveryCode('');
+    setRecoveryNewPassword('');
+    setRecoveryConfirmPassword('');
+    setRecoveryError(null);
+    setRecoveryInfo(null);
+    setRecoveryTab('request');
+    setShowRecoveryModal(true);
+  };
+
+  const handleRequestRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRecoveryError(null);
+    setRecoveryInfo(null);
+    const cleanEmail = recoveryEmail.trim();
+    if (!cleanEmail) {
+      setRecoveryError('Alamat email wajib diisi.');
+      return;
+    }
+    if (isMock) {
+      setRecoveryInfo('Mode demonstrasi offline: hubungi administrator atau gunakan kata sandi bawaan.');
+      return;
+    }
+    setRecoveryLoading(true);
+    try {
+      const res = await AuthService.requestPasswordReset(cleanEmail);
+      if (!res.success || !res.data) {
+        setRecoveryError(res.error?.message || 'Gagal mengajukan pemulihan kata sandi.');
+        return;
+      }
+      setRecoveryInfo(res.data.message);
+    } finally {
+      setRecoveryLoading(false);
+    }
+  };
+
+  const handleConfirmRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRecoveryError(null);
+    setRecoveryInfo(null);
+    const cleanEmail = recoveryEmail.trim();
+    const cleanCode = recoveryCode.trim();
+    if (!cleanEmail || !cleanCode) {
+      setRecoveryError('Email dan kode pemulihan wajib diisi.');
+      return;
+    }
+    if (recoveryNewPassword.length < 6 || recoveryNewPassword.length > 128) {
+      setRecoveryError('Kata sandi baru minimal harus 6 karakter.');
+      return;
+    }
+    if (recoveryNewPassword !== recoveryConfirmPassword) {
+      setRecoveryError('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+    if (isMock) {
+      setRecoveryError('Pemulihan kode satu kali hanya tersedia pada mode online.');
+      return;
+    }
+    setRecoveryLoading(true);
+    try {
+      const res = await AuthService.confirmPasswordReset(cleanEmail, cleanCode, recoveryNewPassword);
+      if (!res.success || !res.data) {
+        setRecoveryError(res.error?.message || 'Gagal mengatur ulang kata sandi.');
+        return;
+      }
+      setShowRecoveryModal(false);
+      setAuthTab('login');
+      setEmail(cleanEmail);
+      setPassword('');
+      setError(null);
+      setSuccessMessage(res.data.message || 'Kata sandi berhasil diatur ulang. Silakan masuk menggunakan kata sandi baru Anda.');
+    } finally {
+      setRecoveryLoading(false);
+    }
+  };
 
   // PWA installation states
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -98,15 +185,19 @@ export const Login: React.FC = () => {
     const qPin = params.get('pin');
     const qName = params.get('name');
 
+    const isRegisterQuery = qTab === 'register' || params.get('signup') === 'true';
+
     if (qEmail) setEmail(qEmail);
     if (qPass) setPassword(qPass);
-    if (qRole) setRole(qRole as UserRole);
+    if (qRole === 'student' || qRole === 'teacher' || (qRole === 'admin' && !isRegisterQuery)) {
+      setRole(qRole);
+    }
 
     if (qTab === 'guest' || params.get('guest') === 'true' || qPin) {
       setAuthTab('guest');
       if (qPin) setGuestPin(qPin);
       if (qName) setGuestDisplayName(qName);
-    } else if (qTab === 'register' || params.get('signup') === 'true') {
+    } else if (isRegisterQuery) {
       setAuthTab('register');
     }
 
@@ -190,6 +281,12 @@ export const Login: React.FC = () => {
       return;
     }
 
+    if (isSignUp && role === 'admin') {
+      setError('Pendaftaran mandiri sebagai Administrator tidak diizinkan.');
+      setLoading(false);
+      return;
+    }
+
     if (!email || !password || (isSignUp && !fullName)) {
       setError('Harap lengkapi semua bidang.');
       setLoading(false);
@@ -200,7 +297,7 @@ export const Login: React.FC = () => {
       // Mock mode auth handler
       setTimeout(() => {
         if (isSignUp) {
-          // Register mock user
+          // Register mock user without auto-login; redirect user to login form
           const mockDb = JSON.parse(localStorage.getItem('mock_profiles') || '[]');
           if (mockDb.some((u: any) => u.email === email)) {
             setError('Email sudah terdaftar (mode mock).');
@@ -209,30 +306,47 @@ export const Login: React.FC = () => {
           }
           mockDb.push({ email, role, fullName });
           localStorage.setItem('mock_profiles', JSON.stringify(mockDb));
-          loginMock(email, role, fullName);
+          setPassword('');
+          setFullName('');
+          setAuthTab('login');
+          setSuccessMessage('Registrasi berhasil! Silakan masuk menggunakan akun yang baru dibuat.');
+          setLoading(false);
+          navigate('/login', { replace: true });
+          return;
         } else {
           // Login mock user
           const mockDb = JSON.parse(localStorage.getItem('mock_profiles') || '[]');
           const existing = mockDb.find((u: any) => u.email === email);
-          
+
+          let expectedMockRole: UserRole | null = null;
+          let expectedMockName = 'Pengguna Baru Sinesa';
           if (email === 'admin@sinesa.com') {
-            loginMock(email, 'admin', 'Administrator Sinesa');
+            expectedMockRole = 'admin';
+            expectedMockName = 'Administrator Sinesa';
           } else if (email === 'guru@sinesa.com') {
-            loginMock(email, 'teacher', 'Ibu Guru Pertiwi');
+            expectedMockRole = 'teacher';
+            expectedMockName = 'Ibu Guru Pertiwi';
           } else if (email === 'murid@sinesa.com') {
-            loginMock(email, 'student', 'Budi Santoso');
-          } else if (existing) {
-            loginMock(email, existing.role, existing.fullName);
-          } else {
-            // Default user fallback
-            loginMock(email, role, 'Pengguna Baru Sinesa');
+            expectedMockRole = 'student';
+            expectedMockName = 'Budi Santoso';
+          } else if (existing?.role) {
+            expectedMockRole = existing.role as UserRole;
+            expectedMockName = existing.fullName || expectedMockName;
           }
+
+          if (expectedMockRole && expectedMockRole !== role) {
+            setError('Peran yang dipilih tidak sesuai dengan akun Anda. Silakan pilih peran yang benar.');
+            setLoading(false);
+            return;
+          }
+
+          loginMock(email, expectedMockRole || role, expectedMockName);
         }
         setLoading(false);
         // Redirect to dashboard
-        if (role === 'admin' || (email === 'admin@sinesa.com')) {
+        if (role === 'admin') {
           navigate('/admin');
-        } else if (role === 'teacher' || (email === 'guru@sinesa.com')) {
+        } else if (role === 'teacher') {
           navigate('/teacher/dashboard');
         } else {
           navigate('/student/dashboard');
@@ -248,25 +362,15 @@ export const Login: React.FC = () => {
         if (!signUpRes.success) throw signUpRes.error;
         const data = signUpRes.data;
 
-        if (data.user) {
-          if (data.session) {
-            // Pengguna langsung terautentikasi dan sesi aktif
-            setSuccessMessage('Registrasi berhasil! Mengalihkan ke dashboard...');
-            // Let the useEffect handle the redirection or navigate manually
-            const userRole = role || 'student';
-            setTimeout(() => {
-              if (userRole === 'admin') navigate('/admin');
-              else if (userRole === 'teacher') navigate('/teacher/dashboard');
-              else navigate('/student/dashboard');
-            }, 1000);
-          } else {
-            // Email confirmation is enabled
-            setSuccessMessage('Registrasi berhasil! Silakan periksa email Anda untuk mengonfirmasi akun.');
-            setIsSignUp(false);
-          }
+        if (data?.user) {
+          setPassword('');
+          setFullName('');
+          setAuthTab('login');
+          setSuccessMessage('Registrasi berhasil! Silakan masuk menggunakan akun yang baru dibuat.');
+          navigate('/login', { replace: true });
         }
       } else {
-        const signInRes = await AuthService.signIn(email, password);
+        const signInRes = await AuthService.signIn(email, password, role);
         if (!signInRes.success) throw signInRes.error;
         const data = signInRes.data;
 
@@ -276,7 +380,7 @@ export const Login: React.FC = () => {
           const profile = profileRes.success ? profileRes.data : null;
 
           const userRole = profile?.role || 'student';
-          
+
           if (userRole === 'admin') {
             navigate('/admin');
           } else if (userRole === 'teacher') {
@@ -323,8 +427,8 @@ export const Login: React.FC = () => {
               <div>
                 <p className="font-bold text-xs text-foreground">Pasang Aplikasi {settings.app_name || 'SINESA'}</p>
                 <p className="text-[10px] leading-snug text-muted-foreground mt-0.5">
-                  {isIOSDevice 
-                    ? "Tekan tombol 'Bagikan' (Share) lalu 'Tambahkan ke Layar Utama' di Safari." 
+                  {isIOSDevice
+                    ? "Tekan tombol 'Bagikan' (Share) lalu 'Tambahkan ke Layar Utama' di Safari."
                     : "Pasang di HP / Laptop untuk akses cepat & hemat kuota."}
                 </p>
               </div>
@@ -350,15 +454,15 @@ export const Login: React.FC = () => {
 
         {/* Title Brand Header */}
         <div className="mb-6 text-center">
-          <motion.div 
+          <motion.div
             initial={{ scale: 0.8 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 200, damping: 15 }}
             className="inline-flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-primary-foreground shadow-lg shadow-primary/10 mb-4 p-2 overflow-hidden border border-border/50"
           >
-            <img 
+            <img
               data-testid="brand-logo"
-              src={settings.app_logo || '/logo-sdn012.png'} 
+              src={settings.app_logo || '/logo-sdn012.png'}
               alt={`Logo ${settings.school_name || 'Sekolah'}`}
               className="h-16 w-16 object-contain"
               onError={(e) => {
@@ -396,11 +500,10 @@ export const Login: React.FC = () => {
               id="tab-login-btn"
               data-testid="tab-login-btn"
               onClick={() => { setAuthTab('login'); setError(null); setGuestError(null); }}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
-                authTab === 'login'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={`py-2 text-xs font-bold rounded-xl transition-all ${authTab === 'login'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+                }`}
             >
               Masuk
             </button>
@@ -408,12 +511,11 @@ export const Login: React.FC = () => {
               type="button"
               id="tab-register-btn"
               data-testid="tab-register-btn"
-              onClick={() => { setAuthTab('register'); setError(null); setGuestError(null); }}
-              className={`py-2 text-xs font-bold rounded-xl transition-all ${
-                authTab === 'register'
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              } ${!registrationEnabled ? 'opacity-70' : ''}`}
+              onClick={() => { setAuthTab('register'); setRole(r => (r === 'admin' ? 'student' : r)); setError(null); setGuestError(null); }}
+              className={`py-2 text-xs font-bold rounded-xl transition-all ${authTab === 'register'
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+                } ${!registrationEnabled ? 'opacity-70' : ''}`}
             >
               Daftar {!registrationEnabled && <span className="text-[9px] text-muted-foreground block sm:inline sm:ml-1 font-normal">(Ditutup)</span>}
             </button>
@@ -423,11 +525,10 @@ export const Login: React.FC = () => {
                 id="tab-guest-btn"
                 data-testid="tab-guest-btn"
                 onClick={() => { setAuthTab('guest'); setError(null); setGuestError(null); }}
-                className={`py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${
-                  authTab === 'guest'
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-primary hover:text-primary/90'
-                }`}
+                className={`py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all ${authTab === 'guest'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-primary hover:text-primary/90'
+                  }`}
               >
                 <Gamepad2 className="h-3.5 w-3.5" />
                 Gabung Tamu
@@ -638,9 +739,21 @@ export const Login: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                        Kata Sandi
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Kata Sandi
+                        </label>
+                        {!isSignUp && !isMock && (
+                          <button
+                            type="button"
+                            data-testid="btn-forgot-password"
+                            onClick={openRecoveryModal}
+                            className="text-[11px] font-semibold text-primary hover:underline bg-transparent border-none cursor-pointer p-0"
+                          >
+                            Lupa Kata Sandi?
+                          </button>
+                        )}
+                      </div>
                       <div className="relative">
                         <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <input
@@ -661,15 +774,15 @@ export const Login: React.FC = () => {
                       <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                         Peran Pengguna
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className={`grid ${isSignUp ? 'grid-cols-2' : 'grid-cols-3'} gap-2`}>
                         <button
                           type="button"
-                          onClick={() => setRole('student')}
-                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${
-                            role === 'student'
-                              ? 'border-primary bg-primary/10 text-primary'
-                              : 'border-border bg-background/30 text-muted-foreground hover:bg-muted'
-                          }`}
+                          data-testid="role-btn-student"
+                          onClick={() => { setRole('student'); setError(null); }}
+                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${role === 'student'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background/30 text-muted-foreground hover:bg-muted'
+                            }`}
                         >
                           <GraduationCap className="h-5 w-5 mb-1" />
                           Murid
@@ -677,28 +790,30 @@ export const Login: React.FC = () => {
                         <button
                           id="role-btn-teacher"
                           type="button"
-                          onClick={() => setRole('teacher')}
-                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${
-                            role === 'teacher'
-                              ? 'border-primary bg-primary/10 text-primary'
-                              : 'border-border bg-background/30 text-muted-foreground hover:bg-muted'
-                          }`}
+                          data-testid="role-btn-teacher"
+                          onClick={() => { setRole('teacher'); setError(null); }}
+                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${role === 'teacher'
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border bg-background/30 text-muted-foreground hover:bg-muted'
+                            }`}
                         >
                           <School className="h-5 w-5 mb-1" />
                           Guru
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setRole('admin')}
-                          className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${
-                            role === 'admin'
+                        {!isSignUp && (
+                          <button
+                            type="button"
+                            data-testid="role-btn-admin"
+                            onClick={() => { setRole('admin'); setError(null); }}
+                            className={`flex flex-col items-center justify-center py-2.5 rounded-2xl border text-xs font-semibold transition-all duration-200 ${role === 'admin'
                               ? 'border-primary bg-primary/10 text-primary'
                               : 'border-border bg-background/30 text-muted-foreground hover:bg-muted'
-                          }`}
-                        >
-                          <Shield className="h-5 w-5 mb-1" />
-                          Admin
-                        </button>
+                              }`}
+                          >
+                            <Shield className="h-5 w-5 mb-1" />
+                            Admin
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -744,7 +859,7 @@ export const Login: React.FC = () => {
                 ) : registrationEnabled ? (
                   <button
                     data-testid="link-switch-to-register"
-                    onClick={() => setAuthTab('register')}
+                    onClick={() => { setAuthTab('register'); setRole(r => (r === 'admin' ? 'student' : r)); setError(null); }}
                     className="text-primary font-semibold hover:underline bg-transparent border-none cursor-pointer"
                   >
                     Belum punya akun? Daftar gratis
@@ -766,6 +881,194 @@ export const Login: React.FC = () => {
           </p>
         </div>
       </motion.div>
+
+      {/* Password Recovery Modal (Opsi 1: Admin-Approved One-Time Code) */}
+      {showRecoveryModal && (
+        <div
+          data-testid="password-recovery-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto"
+        >
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-white/80 dark:border-slate-700/80 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden my-auto">
+            <div className="flex items-center justify-between border-b border-border p-5 bg-muted/30">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4.5 w-4.5 text-primary" />
+                <h3 className="text-sm font-black text-foreground">Pemulihan Kata Sandi (Guru &amp; Murid)</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRecoveryModal(false)}
+                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Modal Sub-Tabs */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-muted/50 border border-border">
+                <button
+                  type="button"
+                  data-testid="tab-reset-request"
+                  onClick={() => { setRecoveryTab('request'); setRecoveryError(null); setRecoveryInfo(null); }}
+                  className={`py-2 text-xs font-bold rounded-xl transition ${
+                    recoveryTab === 'request'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Ajukan Pemulihan
+                </button>
+                <button
+                  type="button"
+                  data-testid="tab-reset-confirm"
+                  onClick={() => { setRecoveryTab('confirm'); setRecoveryError(null); setRecoveryInfo(null); }}
+                  className={`py-2 text-xs font-bold rounded-xl transition ${
+                    recoveryTab === 'confirm'
+                      ? 'bg-background text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Gunakan Kode Pemulihan
+                </button>
+              </div>
+
+              {recoveryError && (
+                <div data-testid="recovery-error-banner" className="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs font-semibold text-destructive flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{recoveryError}</span>
+                </div>
+              )}
+
+              {recoveryInfo && (
+                <div data-testid="recovery-info-banner" className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-start gap-2">
+                  <CheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{recoveryInfo}</span>
+                </div>
+              )}
+
+              {recoveryTab === 'request' ? (
+                <form onSubmit={handleRequestRecovery} className="space-y-4">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Masukkan email akun Guru atau Murid Anda. Setelah Administrator sekolah menyetujui permintaan, Anda akan memperoleh kode satu kali (<span className="font-mono font-semibold">XXXX-XXXX</span>) untuk membuat kata sandi baru secara mandiri.
+                  </p>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Alamat Email Akun
+                    </label>
+                    <input
+                      data-testid="input-reset-request-email"
+                      type="email"
+                      value={recoveryEmail}
+                      onChange={(e) => setRecoveryEmail(e.target.value)}
+                      placeholder="name@school.sch.id"
+                      required
+                      className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowRecoveryModal(false)}
+                      className="flex-1 py-2.5 rounded-2xl border border-border bg-card hover:bg-muted text-xs font-semibold transition"
+                    >
+                      Tutup
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="btn-submit-reset-request"
+                      disabled={recoveryLoading}
+                      className="flex-1 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-bold shadow transition hover:bg-primary/95 disabled:opacity-50"
+                    >
+                      {recoveryLoading ? 'Mengirim...' : 'Ajukan ke Admin'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleConfirmRecovery} className="space-y-3.5">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Masukkan email akun, kode pemulihan satu kali dari Administrator sekolah, dan kata sandi baru Anda.
+                  </p>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Alamat Email Akun
+                    </label>
+                    <input
+                      data-testid="input-reset-confirm-email"
+                      type="email"
+                      value={recoveryEmail}
+                      onChange={(e) => setRecoveryEmail(e.target.value)}
+                      placeholder="name@school.sch.id"
+                      required
+                      className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Kode Pemulihan (8 Karakter)
+                    </label>
+                    <input
+                      data-testid="input-reset-code"
+                      type="text"
+                      value={recoveryCode}
+                      onChange={(e) => setRecoveryCode(e.target.value.toUpperCase())}
+                      placeholder="XXXX-XXXX"
+                      required
+                      className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-sm font-mono tracking-widest uppercase outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Kata Sandi Baru
+                    </label>
+                    <input
+                      data-testid="input-reset-new-password"
+                      type="password"
+                      value={recoveryNewPassword}
+                      onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                      placeholder="Minimal 6 karakter"
+                      minLength={6}
+                      required
+                      className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      Konfirmasi Kata Sandi Baru
+                    </label>
+                    <input
+                      data-testid="input-reset-confirm-password"
+                      type="password"
+                      value={recoveryConfirmPassword}
+                      onChange={(e) => setRecoveryConfirmPassword(e.target.value)}
+                      placeholder="Ulangi kata sandi baru"
+                      minLength={6}
+                      required
+                      className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowRecoveryModal(false)}
+                      className="flex-1 py-2.5 rounded-2xl border border-border bg-card hover:bg-muted text-xs font-semibold transition"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="btn-submit-reset-confirm"
+                      disabled={recoveryLoading}
+                      className="flex-1 py-2.5 rounded-2xl bg-primary text-primary-foreground text-xs font-bold shadow transition hover:bg-primary/95 disabled:opacity-50"
+                    >
+                      {recoveryLoading ? 'Menyimpan...' : 'Simpan Kata Sandi'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

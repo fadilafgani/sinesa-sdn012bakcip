@@ -34,6 +34,12 @@
   RewriteRule ^api/realtime/stream/?$ api/realtime/stream.php [L,QSA,E=noabort:1,E=nobs:1]
   RewriteRule ^realtime/stream/?$ api/realtime/stream.php [L,QSA,E=noabort:1,E=nobs:1]
 
+  # Route /api/auth/password-reset to /api/auth/password_reset.php
+  RewriteRule ^api/auth/password-reset/?$ api/auth/password_reset.php [L,QSA]
+
+  # Route /api/admin/password-resets to /api/admin/password_resets.php
+  RewriteRule ^api/admin/password-resets/?$ api/admin/password_resets.php [L,QSA]
+
   # Route /api/admin/users-import to /api/admin/users_import.php
   RewriteRule ^api/admin/users-import/?$ api/admin/users_import.php [L,QSA]
 

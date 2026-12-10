@@ -127,14 +127,9 @@ try {
     $fetchStmt->execute([':id' => $newUserId]);
     $newProfile = $fetchStmt->fetch();
 
-    // 6. Generate Tokens & HttpOnly Refresh Cookie
-    $accessToken = JWT::createAccessToken($newProfile, 900);
-    $refreshToken = JWT::createRefreshToken($newUserId, 604800);
-    JWT::setRefreshTokenCookie($refreshToken, 604800);
-
     $authPayload = JWT::formatAuthPayload($newProfile);
 
-    // 7. Log Activity
+    // 6. Log Activity
     try {
         $logStmt = $pdo->prepare("INSERT INTO activity_logs (id, user_id, action, details, created_at) VALUES (:id, :uid, 'REGISTER', 'Pendaftaran akun baru', NOW())");
         $logStmt->execute([
@@ -146,11 +141,9 @@ try {
     }
 
     send_json_response([
-        'access_token' => $accessToken,
-        'token_type'   => 'Bearer',
-        'expires_in'   => 900,
-        'user'         => $authPayload['user'],
-        'profile'      => $authPayload['profile'],
+        'user'    => $authPayload['user'],
+        'profile' => $authPayload['profile'],
+        'message' => 'Registrasi berhasil! Silakan masuk menggunakan akun yang baru dibuat.',
     ], 201);
 
 } catch (Throwable $e) {

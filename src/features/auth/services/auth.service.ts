@@ -5,10 +5,11 @@ import type { Profile } from '@/types';
 import { useAuthStore } from '../stores/auth-store';
 
 export const AuthService = {
-  async signIn(email: string, password: string): Promise<ServiceResponse<any>> {
-    console.log('[SYNC] AuthService.signIn', { email });
+  async signIn(email: string, password: string, role?: string): Promise<ServiceResponse<any>> {
+    console.log('[SYNC] AuthService.signIn', { email, role });
     clearQueryCache();
-    const res = await apiClient.post<any>('/auth/login', { email, password });
+    const payload = role ? { email, password, role } : { email, password };
+    const res = await apiClient.post<any>('/auth/login', payload);
 
     if (!res.success || !res.data) {
       const msg = typeof res.error === 'string' ? res.error : (res.error?.message || 'Email atau kata sandi tidak valid.');
@@ -20,6 +21,14 @@ export const AuthService = {
     }
 
     const { access_token, user, profile } = res.data;
+
+    if (role && profile?.role && profile.role !== role) {
+      return {
+        success: false,
+        data: null,
+        error: { message: 'Peran yang dipilih tidak sesuai dengan akun Anda. Silakan pilih peran yang benar.' },
+      };
+    }
 
     if (access_token) {
       apiClient.setAccessToken(access_token);
@@ -61,25 +70,14 @@ export const AuthService = {
       };
     }
 
-    const { access_token, user, profile } = res.data;
-
-    if (access_token) {
-      apiClient.setAccessToken(access_token);
-    }
-
-    // Sync to Zustand Auth Store immediately
-    useAuthStore.getState().setUserAndProfile(user, profile);
+    const { user, profile } = res.data;
 
     return {
       success: true,
       data: {
-        access_token,
         user,
         profile,
-        session: {
-          access_token,
-          user,
-        },
+        session: null,
       },
       error: null,
     };
@@ -182,14 +180,47 @@ export const AuthService = {
     };
   },
 
+  async requestPasswordReset(email: string): Promise<ServiceResponse<{ message: string }>> {
+    const res = await apiClient.post<{ message: string }>('/auth/password-reset', {
+      action: 'request',
+      email,
+    }, { skipAuth: true });
+    if (!res.success || !res.data) {
+      const msg = typeof res.error === 'string' ? res.error : (res.error?.message || 'Gagal mengajukan pemulihan kata sandi.');
+      return { success: false, data: null, error: { message: msg } };
+    }
+    return { success: true, data: res.data, error: null };
+  },
+
+  async confirmPasswordReset(email: string, code: string, newPassword: string): Promise<ServiceResponse<{ message: string }>> {
+    const res = await apiClient.post<{ message: string }>('/auth/password-reset', {
+      action: 'confirm',
+      email,
+      code,
+      new_password: newPassword,
+    }, { skipAuth: true });
+    if (!res.success || !res.data) {
+      const msg = typeof res.error === 'string' ? res.error : (res.error?.message || 'Gagal mengatur ulang kata sandi.');
+      return { success: false, data: null, error: { message: msg } };
+    }
+    return { success: true, data: res.data, error: null };
+  },
+
+  async changeOwnPassword(userId: string, currentPassword: string, newPassword: string): Promise<ServiceResponse<Profile>> {
+    const res = await apiClient.put<Profile>(
+      '/profile',
+      { current_password: currentPassword, password: newPassword },
+      { params: { id: userId } }
+    );
+    if (!res.success || !res.data) {
+      const msg = typeof res.error === 'string' ? res.error : (res.error?.message || 'Gagal mengubah kata sandi.');
+      return { success: false, data: null, error: { message: msg } };
+    }
+    return { success: true, data: res.data, error: null };
+  },
+
   async resetPassword(email: string): Promise<ServiceResponse<any>> {
-    console.log('[SYNC] AuthService.resetPassword', { email });
-    // In local PHP setup, password reset is handled by administrator
-    return {
-      success: true,
-      data: { message: 'Silakan hubungi administrator sekolah untuk pengaturan ulang kata sandi.' },
-      error: null,
-    };
+    return this.requestPasswordReset(email);
   },
 
   async getOrCreateProfile(user: any): Promise<ServiceResponse<Profile>> {

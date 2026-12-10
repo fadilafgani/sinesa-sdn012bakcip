@@ -4,11 +4,12 @@ import { useAuthStore } from '@/features/auth/stores/auth-store';
 import { QuizService } from '@/features/quiz/services/quiz.service';
 import type { Quiz } from '@/types';
 import { getSafeMediaUrl } from '@/shared/utils/media';
-import { Plus, Edit2, Play, BarChart2, Trash2, LogOut, BookOpen, Clock, Layers, GraduationCap } from 'lucide-react';
+import { Plus, Edit2, Play, BarChart2, Trash2, LogOut, BookOpen, Clock, Layers, GraduationCap, KeyRound, X } from 'lucide-react';
 import { apiClient } from '@/core/api-client';
 import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { showConfirm, showError, showSuccess } from '@/shared/utils/swal';
 import { useSettingsStore } from '@/features/settings';
+import { AuthService } from '@/features/auth/services/auth.service';
 
 export const TeacherDashboard: React.FC = () => {
   const { profile, signOut, isMock } = useAuthStore();
@@ -17,6 +18,58 @@ export const TeacherDashboard: React.FC = () => {
   const location = useLocation();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Self-service Change Password Modal states
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changePassError, setChangePassError] = useState<string | null>(null);
+  const [changingPassword, setChangingPassword] = useState(false);
+
+  const handleTeacherChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChangePassError(null);
+    if (!currentPassword) {
+      setChangePassError('Kata sandi saat ini wajib diisi.');
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      setChangePassError('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setChangePassError('Konfirmasi kata sandi baru tidak cocok.');
+      return;
+    }
+    if (!profile?.id) {
+      setChangePassError('Profil tidak ditemukan.');
+      return;
+    }
+    if (isMock) {
+      setShowChangePasswordModal(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showSuccess('Berhasil', 'Kata sandi diperbarui (Mode Mock).');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const res = await AuthService.changeOwnPassword(profile.id, currentPassword, newPassword);
+      if (!res.success) {
+        setChangePassError(res.error?.message || 'Gagal mengubah kata sandi.');
+        return;
+      }
+      setShowChangePasswordModal(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showSuccess('Berhasil', 'Kata sandi Anda berhasil diubah.');
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   // Seed default quizzes in mock mode if they do not exist
   const seedMockQuizzes = () => {
@@ -286,6 +339,24 @@ export const TeacherDashboard: React.FC = () => {
               Halo, <span className="text-foreground">{profile?.full_name}</span>
             </span>
             <ThemeToggle />
+            {!isMock && (
+              <button
+                type="button"
+                data-testid="btn-teacher-change-password"
+                onClick={() => {
+                  setChangePassError(null);
+                  setCurrentPassword('');
+                  setNewPassword('');
+                  setConfirmPassword('');
+                  setShowChangePasswordModal(true);
+                }}
+                className="flex items-center gap-1.5 rounded-xl bg-card border border-border hover:bg-muted px-3.5 py-2 text-xs font-semibold text-foreground transition"
+                title="Ubah Kata Sandi"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-primary" />
+                <span className="hidden sm:inline">Ubah Sandi</span>
+              </button>
+            )}
             <button
               onClick={handleLogout}
               className="flex items-center gap-2 rounded-xl bg-destructive/10 text-destructive border border-destructive/20 px-4 py-2 text-sm font-semibold transition hover:bg-destructive hover:text-white"
@@ -468,6 +539,98 @@ export const TeacherDashboard: React.FC = () => {
           Untuk SDN 012 Babakan Ciparay dari Telkom University
         </p>
       </div>
+
+      {/* Teacher Self-Service Change Password Modal */}
+      {showChangePasswordModal && (
+        <div
+          data-testid="teacher-change-password-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div className="glass-panel w-full max-w-md rounded-3xl shadow-2xl border border-border bg-background overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border p-5 bg-card/50">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-primary" />
+                <h3 className="text-sm font-black text-foreground">Ubah Kata Sandi Akun Guru</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowChangePasswordModal(false)}
+                className="p-1 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+            <form onSubmit={handleTeacherChangePassword} className="p-5 space-y-4 text-left">
+              {changePassError && (
+                <div className="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-xs font-semibold text-destructive">
+                  {changePassError}
+                </div>
+              )}
+              <div>
+                <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">
+                  Kata Sandi Saat Ini
+                </label>
+                <input
+                  data-testid="teacher-current-password"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi saat ini"
+                  required
+                  className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-xs outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">
+                  Kata Sandi Baru
+                </label>
+                <input
+                  data-testid="teacher-new-password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimal 6 karakter"
+                  minLength={6}
+                  required
+                  className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-xs outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-muted-foreground uppercase mb-1">
+                  Konfirmasi Kata Sandi Baru
+                </label>
+                <input
+                  data-testid="teacher-confirm-password"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ulangi kata sandi baru"
+                  minLength={6}
+                  required
+                  className="w-full rounded-2xl border border-border bg-background/50 px-4 py-2.5 text-xs outline-none focus:border-primary"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowChangePasswordModal(false)}
+                  className="flex-1 py-2.5 rounded-2xl border border-border bg-card hover:bg-accent text-xs font-semibold transition"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  data-testid="btn-submit-teacher-change-password"
+                  disabled={changingPassword}
+                  className="flex-1 py-2.5 rounded-2xl bg-primary hover:bg-primary/95 text-primary-foreground text-xs font-bold shadow transition disabled:opacity-50"
+                >
+                  {changingPassword ? 'Menyimpan...' : 'Simpan Kata Sandi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
