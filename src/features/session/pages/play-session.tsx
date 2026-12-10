@@ -616,6 +616,9 @@ export const PlaySession: React.FC = () => {
     navigate(profile ? '/student/dashboard' : '/login');
   };
 
+  const studentRealName = profile?.full_name?.trim() || '';
+  const studentIdentityName = studentRealName || participant?.display_name || 'Peserta';
+
   // Rejection screen when guest access is disabled (UAT-033)
   if (!profile && !allowGuestParticipants) {
     return (
@@ -863,8 +866,18 @@ export const PlaySession: React.FC = () => {
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-xl font-black text-foreground">{participant?.display_name}</h2>
-            <p className="text-xs text-muted-foreground font-semibold">Berhasil bergabung ke room kuis</p>
+            <h2 data-testid="student-lobby-real-name" className="text-xl font-black text-foreground">
+              {studentIdentityName}
+            </h2>
+            {studentRealName && participant?.display_name && participant.display_name !== studentRealName && (
+              <p className="text-xs text-muted-foreground font-semibold">
+                Nama Tampilan: <span className="text-foreground">{participant.display_name}</span>
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground font-semibold">
+              Berhasil bergabung ke room kuis
+              {profile?.class_name ? ` • Kelas ${profile.class_name}` : ''}
+            </p>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase mt-2 bg-primary/15 text-primary border border-primary/20">
               {session.quiz_mode === 'santai' ? '🎮 Mode Santai / Adventure' : '🔒 Mode Serius (Ujian)'}
             </div>
@@ -1566,7 +1579,7 @@ export const PlaySession: React.FC = () => {
   // PLAY LAYOUT (SERIUS OR SANTAI OR LEGACY HOST-PACED)
   // ============================================
   return (
-    <div className="min-h-screen flex flex-col justify-between p-4">
+    <div className="min-h-dvh flex flex-col justify-between p-4">
       {renderConnectionToast()}
       {/* Top bar info */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 mb-4">
@@ -1591,10 +1604,23 @@ export const PlaySession: React.FC = () => {
 
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
           {renderLivesIndicator()}
-          <span className="text-sm font-extrabold text-primary">
-            {participant?.display_name}
-            {quiz?.show_score_per_question !== false && ` - ${participant?.score} Pts`}
-          </span>
+          <div
+            data-testid="student-quiz-identity"
+            className="inline-flex items-center gap-1.5 flex-wrap justify-center px-3 py-1 rounded-full bg-card border border-border/80 shadow-xs text-xs sm:text-sm"
+          >
+            <span className="font-extrabold text-foreground">{studentIdentityName}</span>
+            {studentRealName && participant?.display_name && participant.display_name !== studentRealName && (
+              <span className="text-[11px] font-medium text-muted-foreground">({participant.display_name})</span>
+            )}
+            {profile?.class_name && (
+              <span className="px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-bold text-muted-foreground">
+                Kelas {profile.class_name}
+              </span>
+            )}
+            {quiz?.show_score_per_question !== false && (
+              <span className="font-black text-primary">• {participant?.score ?? 0} Pts</span>
+            )}
+          </div>
         </div>
 
         {/* Timer status */}
