@@ -38,6 +38,7 @@ import { mediaStorageService } from '@/shared/services/media-storage';
 import { useAdminStore } from '@/features/admin/stores/admin-store';
 import { useSettingsStore } from '@/features/settings';
 import { UserImportModal } from '@/features/admin/components/user-import-modal';
+import { getParticipantRealName, getParticipantNickname } from '@/shared/utils/participant-name';
 
 export interface AdminDashboardProps {
   initialTab?: 'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings';
@@ -2471,7 +2472,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'da
                 .map(p => ({
                   id: `pviol-${p.id}`,
                   student_id: p.student_id,
-                  student_name: p.display_name,
+                  student_name: getParticipantRealName(p),
                   reason: 'Pelanggaran anti-cheat / keluar layar kuis terdeteksi',
                   count: p.violation_count,
                   status: 'Terkonfirmasi di Server',
@@ -2706,8 +2707,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'da
                                           }`} />
                                       </div>
                                       <div>
-                                        <span className="font-bold text-foreground block">{p.display_name}</span>
+                                        <span className="font-bold text-foreground block">
+                                          {getParticipantRealName(p)}
+                                          {getParticipantNickname(p) && (
+                                            <span className="ml-1 text-[10px] font-medium text-muted-foreground">({getParticipantNickname(p)})</span>
+                                          )}
+                                        </span>
                                         <span className="text-[10px] text-muted-foreground">
+                                          {p.class_name ? `Kelas ${p.class_name} • ` : ''}
                                           Bergabung: {p.joined_at ? new Date(p.joined_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
                                         </span>
                                       </div>

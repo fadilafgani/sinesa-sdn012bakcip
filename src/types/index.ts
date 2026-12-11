@@ -138,6 +138,8 @@ export interface Participant {
   session_id: string;
   student_id: string | null;
   display_name: string;
+  student_full_name?: string | null;
+  class_name?: string | null;
   score: number;
   lives: number;
   skipped_questions: string[];

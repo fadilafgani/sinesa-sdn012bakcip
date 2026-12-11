@@ -396,6 +396,11 @@ export const StudentDashboard: React.FC = () => {
                   placeholder="Masukkan nama panggilan..."
                   className="w-full mt-1 text-sm font-semibold rounded-2xl border border-border bg-background px-4 py-3 outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/15"
                 />
+                {profile?.full_name && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground font-medium">
+                    Identitas asli akun (<span className="font-bold text-foreground">{profile.full_name}</span>) akan tetap ditampilkan saat pengerjaan kuis.
+                  </p>
+                )}
               </div>
 
               <button

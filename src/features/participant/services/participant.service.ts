@@ -39,6 +39,7 @@ export interface TeacherStudentHistoryItem {
   session_completed_at: string | null;
   student_id: string | null;
   display_name: string;
+  student_full_name?: string | null;
   student_email: string | null;
   class_name: string | null;
   student_type: 'Akun Terdaftar' | 'Tamu';

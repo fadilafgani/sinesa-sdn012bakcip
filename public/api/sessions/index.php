@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/request.php';
+require_once __DIR__ . '/../utils/user_schema.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/jwt.php';
 require_once __DIR__ . '/../middleware/auth.php';
@@ -169,7 +170,14 @@ try {
                 if (!$isAuthorizedMonitor) {
                     send_error_response('Akses ditolak. Data monitoring sesi hanya dapat diakses oleh host atau administrator.', $userId === '' ? 401 : 403);
                 }
-                $pStmt = $pdo->prepare("SELECT * FROM participants WHERE session_id = :sid ORDER BY score DESC, joined_at ASC");
+                ensure_user_import_schema($pdo);
+                $pStmt = $pdo->prepare("
+                    SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                    FROM participants p
+                    LEFT JOIN profiles pr ON p.student_id = pr.id
+                    WHERE p.session_id = :sid
+                    ORDER BY p.score DESC, p.joined_at ASC
+                ");
                 $pStmt->execute([':sid' => $id]);
                 $pRows = $pStmt->fetchAll();
                 $formatted['participants'] = array_map(function($p) {
@@ -178,6 +186,8 @@ try {
                         'session_id'        => (string)$p['session_id'],
                         'student_id'        => $p['student_id'] !== null ? (string)$p['student_id'] : null,
                         'display_name'      => (string)$p['display_name'],
+                        'student_full_name' => !empty($p['student_full_name']) ? (string)$p['student_full_name'] : null,
+                        'class_name'        => !empty($p['class_name']) ? (string)$p['class_name'] : null,
                         'score'             => (int)($p['score'] ?? 0),
                         'lives'             => (int)($p['lives'] ?? 3),
                         'current_progress'  => (int)($p['current_progress'] ?? 0),

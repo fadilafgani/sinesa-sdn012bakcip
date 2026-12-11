@@ -25,6 +25,7 @@ import { useSessionStore } from '@/features/session/stores/session-store';
 import { useQuestionStore } from '@/features/question/stores/question-store';
 import { LazyImage } from '@/shared/components/lazy-image';
 import { getSafeMediaUrl } from '@/shared/utils/media';
+import { getParticipantRealName, getParticipantNickname } from '@/shared/utils/participant-name';
 import { LeaderboardService } from '@/features/leaderboard/services/leaderboard.service';
 import { useLeaderboardStore } from '@/features/leaderboard/stores/leaderboard-store';
 import { useParticipantStore } from '@/features/participant/stores/participant-store';
@@ -735,7 +736,10 @@ export const HostSession: React.FC = () => {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             <AnimatePresence>
-              {participants.map((p) => (
+              {participants.map((p) => {
+                const realName = getParticipantRealName(p);
+                const nick = getParticipantNickname(p, realName);
+                return (
                 <motion.div
                   key={p.id}
                   initial={{ opacity: 0, scale: 0.8 }}
@@ -747,11 +751,19 @@ export const HostSession: React.FC = () => {
                   <LazyImage
                     src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(p.display_name)}`}
                     alt="avatar"
-                    className="h-6 w-6 rounded-full"
+                    className="h-6 w-6 rounded-full shrink-0"
                   />
-                  <span className="truncate">{p.display_name}</span>
+                  <div className="min-w-0 text-left">
+                    <span className="truncate block">{realName}</span>
+                    {(nick || p.class_name) && (
+                      <span className="text-[10px] font-medium text-muted-foreground truncate block">
+                        {[nick ? `(${nick})` : null, p.class_name ? `Kelas ${p.class_name}` : null].filter(Boolean).join(' • ')}
+                      </span>
+                    )}
+                  </div>
                 </motion.div>
-              ))}
+                );
+              })}
             </AnimatePresence>
           </div>
         )}
@@ -1008,7 +1020,10 @@ export const HostSession: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-sm font-semibold">
-              {leaders.map((player, idx) => (
+              {leaders.map((player, idx) => {
+                const realName = getParticipantRealName(player);
+                const nick = getParticipantNickname(player, realName);
+                return (
                 <motion.tr
                   key={player.id}
                   initial={{ opacity: 0, x: -10 }}
@@ -1031,14 +1046,22 @@ export const HostSession: React.FC = () => {
                       <LazyImage
                         src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(player.display_name)}`}
                         alt="avatar"
-                        className="h-7 w-7 rounded-full"
+                        className="h-7 w-7 rounded-full shrink-0"
                       />
-                      <span>{player.display_name}</span>
+                      <div>
+                        <span className="block">{realName}</span>
+                        {(nick || player.class_name) && (
+                          <span className="text-[11px] font-medium text-muted-foreground block">
+                            {[nick ? `(${nick})` : null, player.class_name ? `Kelas ${player.class_name}` : null].filter(Boolean).join(' • ')}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-right text-primary font-bold">{player.score}</td>
                 </motion.tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1105,7 +1128,7 @@ export const HostSession: React.FC = () => {
                   className="h-10 w-10 rounded-full border bg-background"
                 />
                 <span className="text-xs font-bold text-foreground mt-1 truncate max-w-[100px]">
-                  {second.display_name}
+                  {getParticipantRealName(second)}
                 </span>
               </div>
               <span className="text-3xl font-black text-slate-600 dark:text-slate-400">2</span>
@@ -1129,7 +1152,7 @@ export const HostSession: React.FC = () => {
                   className="h-12 w-12 rounded-full border-2 border-yellow-500 bg-background"
                 />
                 <span className="text-xs font-black text-foreground mt-1 truncate max-w-[120px]">
-                  {first.display_name}
+                  {getParticipantRealName(first)}
                 </span>
               </div>
               <span className="text-4xl font-black text-yellow-900">1</span>
@@ -1152,7 +1175,7 @@ export const HostSession: React.FC = () => {
                   className="h-10 w-10 rounded-full border bg-background"
                 />
                 <span className="text-xs font-bold text-foreground mt-1 truncate max-w-[100px]">
-                  {third.display_name}
+                  {getParticipantRealName(third)}
                 </span>
               </div>
               <span className="text-2xl font-black text-amber-900">3</span>
@@ -1181,7 +1204,10 @@ export const HostSession: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border text-sm font-semibold">
-                {sorted.map((player, idx) => (
+                {sorted.map((player, idx) => {
+                  const realName = getParticipantRealName(player);
+                  const nick = getParticipantNickname(player, realName);
+                  return (
                   <tr key={player.id} className="hover:bg-muted/5 transition">
                     <td className="px-6 py-4 text-foreground">
                       <div className="flex items-center gap-3">
@@ -1198,14 +1224,22 @@ export const HostSession: React.FC = () => {
                         <LazyImage
                           src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(player.display_name)}`}
                           alt="avatar"
-                          className="h-7 w-7 rounded-full"
+                          className="h-7 w-7 rounded-full shrink-0"
                         />
-                        <span>{player.display_name}</span>
+                        <div>
+                          <span className="block">{realName}</span>
+                          {(nick || player.class_name) && (
+                            <span className="text-[11px] font-medium text-muted-foreground block">
+                              {[nick ? `(${nick})` : null, player.class_name ? `Kelas ${player.class_name}` : null].filter(Boolean).join(' • ')}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 text-right text-primary font-bold">{player.score} pts</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

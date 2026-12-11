@@ -18,6 +18,7 @@ import {
 import { AppShell } from '@/shared/components/app-shell';
 import { buildModuleNavItems } from '@/shared/utils/module-nav';
 import { useNavigation } from '@/shared/hooks/useNavigation';
+import { getParticipantRealName, getParticipantNickname } from '@/shared/utils/participant-name';
 
 export type AnalyticsState = 'loading' | 'success' | 'empty' | 'access_denied' | 'not_found' | 'unauthorized' | 'error';
 
@@ -43,6 +44,8 @@ interface StudentStat {
   participantId: string;
   rank: number;
   name: string;
+  nickname?: string | null;
+  className?: string | null;
   score: number;
   correct: number;
   incorrect: number;
@@ -615,7 +618,9 @@ export const Analytics: React.FC = () => {
           return {
             participantId: p.id,
             rank: 0,
-            name: p.display_name,
+            name: getParticipantRealName(p),
+            nickname: getParticipantNickname(p),
+            className: p.class_name || null,
             score: p.score,
             correct,
             incorrect,
@@ -908,7 +913,9 @@ export const Analytics: React.FC = () => {
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return studentStats;
-    return studentStats.filter(s => s.name.toLowerCase().includes(q));
+    return studentStats.filter(
+      s => s.name.toLowerCase().includes(q) || (s.nickname && s.nickname.toLowerCase().includes(q))
+    );
   }, [studentStats, searchQuery]);
 
   const avgAccuracy = Math.round(studentStats.reduce((acc, curr) => acc + curr.accuracy, 0) / (studentStats.length || 1));
@@ -1439,9 +1446,14 @@ export const Analytics: React.FC = () => {
                                   className="h-7 w-7 rounded-full border shrink-0"
                                 />
                                 <div>
-                                  <div className="leading-tight">{student.name}</div>
+                                  <div className="leading-tight">
+                                    {student.name}
+                                    {student.nickname && (
+                                      <span className="ml-1 text-[11px] font-medium text-muted-foreground">({student.nickname})</span>
+                                    )}
+                                  </div>
                                   <div className="text-[10px] font-medium text-muted-foreground">
-                                    {student.studentType} • {student.isCompleted ? 'Selesai' : 'Aktif'}
+                                    {student.className ? `Kelas ${student.className} • ` : ''}{student.studentType} • {student.isCompleted ? 'Selesai' : 'Aktif'}
                                   </div>
                                 </div>
                               </div>
@@ -1520,6 +1532,14 @@ export const Analytics: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-lg font-black text-foreground">{selectedStudent.name}</h3>
+                    {selectedStudent.nickname && (
+                      <span className="text-xs font-semibold text-muted-foreground">({selectedStudent.nickname})</span>
+                    )}
+                    {selectedStudent.className && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                        Kelas {selectedStudent.className}
+                      </span>
+                    )}
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                       {selectedStudent.studentType}
                     </span>

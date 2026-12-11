@@ -18,7 +18,7 @@ import { LatexRenderer } from '@/shared/components/latex-renderer';
 import {
   Award, Volume2, Check, X, ArrowLeft, Heart, SkipForward, Send,
   AlertCircle, Eye, Users, Clock, CheckCircle2, RefreshCw,
-  XCircle, HelpCircle
+  XCircle, HelpCircle, User
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { showConfirm, showError } from '@/shared/utils/swal';
@@ -31,6 +31,7 @@ import type { Option, Participant } from '@/types';
 import { useLeaderboardStore } from '@/features/leaderboard/stores/leaderboard-store';
 import { LazyImage } from '@/shared/components/lazy-image';
 import { getSafeMediaUrl } from '@/shared/utils/media';
+import { getParticipantRealName, getParticipantNickname } from '@/shared/utils/participant-name';
 
 export const PlaySession: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -42,7 +43,8 @@ export const PlaySession: React.FC = () => {
   // Guest settings & inline join states (UAT-033 / UAT Guest Join Enhancement)
   const allowGuestParticipants = settings.allow_guest_participants !== 'false';
   const [inlinePin, setInlinePin] = useState(pin || '');
-  const [inlineName, setInlineName] = useState(name || '');
+  const [inlineNameOverride, setInlineNameOverride] = useState<string | null>(null);
+  const inlineName = inlineNameOverride ?? (name || profile?.full_name || '');
   const [inlineJoining, setInlineJoining] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
 
@@ -188,8 +190,8 @@ export const PlaySession: React.FC = () => {
                   key={i}
                   data-active={isActive ? 'true' : 'false'}
                   className={`h-4 w-4 transition-all duration-300 ${isActive
-                      ? 'fill-red-500 text-red-500 drop-shadow-sm scale-100'
-                      : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 opacity-60 scale-95'
+                    ? 'fill-red-500 text-red-500 drop-shadow-sm scale-100'
+                    : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 opacity-60 scale-95'
                     }`}
                 />
               );
@@ -202,8 +204,8 @@ export const PlaySession: React.FC = () => {
           <div className="flex items-center gap-1" data-testid="lives-counter-container">
             <Heart
               className={`h-4.5 w-4.5 ${currentLives > 0
-                  ? 'fill-red-500 text-red-500 animate-pulse'
-                  : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600'
+                ? 'fill-red-500 text-red-500 animate-pulse'
+                : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600'
                 }`}
             />
             <span className={`text-xs font-black tabular-nums ${currentLives > 0 ? 'text-red-500' : 'text-zinc-500'}`}>
@@ -633,8 +635,34 @@ export const PlaySession: React.FC = () => {
     if (profile) { goToDashboard(); } else { navigate('/login'); }
   };
 
-  const studentRealName = profile?.full_name?.trim() || '';
-  const studentIdentityName = studentRealName || participant?.display_name || 'Peserta';
+  const studentRealName = profile?.full_name?.trim() || participant?.student_full_name?.trim() || '';
+  const studentIdentityName = getParticipantRealName(participant, studentRealName);
+  const studentNickname = getParticipantNickname(participant, studentRealName);
+  const studentClassName = profile?.class_name || participant?.class_name || null;
+
+  const renderStudentIdentityPill = (testId: string, showScore = false) => (
+    <div
+      data-testid={testId}
+      className="inline-flex items-center gap-1.5 flex-wrap justify-center px-3 py-1.5 rounded-full bg-card border border-border/80 shadow-xs text-xs sm:text-sm max-w-full"
+    >
+      <User className="h-3.5 w-3.5 text-primary shrink-0" />
+      <span className="text-[11px] font-semibold text-muted-foreground">Peserta:</span>
+      <span className="font-extrabold text-foreground truncate max-w-[200px] sm:max-w-[280px]">
+        {studentIdentityName}
+      </span>
+      {studentNickname && (
+        <span className="text-[11px] font-medium text-muted-foreground">({studentNickname})</span>
+      )}
+      {studentClassName && (
+        <span className="px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-bold text-muted-foreground">
+          Kelas {studentClassName}
+        </span>
+      )}
+      {showScore && (
+        <span className="font-black text-primary">• {participant?.score ?? 0} Pts</span>
+      )}
+    </div>
+  );
 
   // Rejection screen when guest access is disabled (UAT-033)
   if (!profile && !allowGuestParticipants) {
@@ -676,6 +704,12 @@ export const PlaySession: React.FC = () => {
             <p className="text-xs text-muted-foreground font-medium">
               Masukkan PIN Kuis dari guru dan nama tampilan Anda untuk langsung bergabung ke room kuis.
             </p>
+            {profile?.full_name && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-xs font-bold text-primary">
+                <User className="h-3.5 w-3.5" />
+                <span>Masuk sebagai: {profile.full_name}</span>
+              </div>
+            )}
           </div>
 
           {inlineError && (
@@ -741,7 +775,7 @@ export const PlaySession: React.FC = () => {
                 id="inline-guest-name"
                 type="text"
                 value={inlineName}
-                onChange={(e) => setInlineName(e.target.value)}
+                onChange={(e) => setInlineNameOverride(e.target.value)}
                 placeholder="Contoh: Budi Santoso"
                 maxLength={50}
                 className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -886,14 +920,14 @@ export const PlaySession: React.FC = () => {
             <h2 data-testid="student-lobby-real-name" className="text-xl font-black text-foreground">
               {studentIdentityName}
             </h2>
-            {studentRealName && participant?.display_name && participant.display_name !== studentRealName && (
+            {studentNickname && (
               <p className="text-xs text-muted-foreground font-semibold">
-                Nama Tampilan: <span className="text-foreground">{participant.display_name}</span>
+                Nama Tampilan: <span className="text-foreground">{studentNickname}</span>
               </p>
             )}
             <p className="text-xs text-muted-foreground font-semibold">
               Berhasil bergabung ke room kuis
-              {profile?.class_name ? ` • Kelas ${profile.class_name}` : ''}
+              {studentClassName ? ` • Kelas ${studentClassName}` : ''}
             </p>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase mt-2 bg-primary/15 text-primary border border-primary/20">
               {session.quiz_mode === 'santai' ? '🎮 Mode Santai / Adventure' : '🔒 Mode Serius (Ujian)'}
@@ -902,11 +936,10 @@ export const PlaySession: React.FC = () => {
 
           <div
             data-testid="lobby-lives-rule"
-            className={`rounded-2xl p-3.5 border text-left text-xs leading-relaxed ${
-              isCasualMode && maxLives > 0
-                ? 'bg-red-500/5 border-red-500/20 text-foreground'
-                : 'bg-muted/40 border-border text-muted-foreground'
-            }`}
+            className={`rounded-2xl p-3.5 border text-left text-xs leading-relaxed ${isCasualMode && maxLives > 0
+              ? 'bg-red-500/5 border-red-500/20 text-foreground'
+              : 'bg-muted/40 border-border text-muted-foreground'
+              }`}
           >
             {isCasualMode && maxLives > 0 ? (
               <>
@@ -996,8 +1029,8 @@ export const PlaySession: React.FC = () => {
                       exit={{ opacity: 0, scale: 0.85 }}
                       transition={{ type: 'spring', stiffness: 260, damping: 20 }}
                       className={`glass-panel px-3.5 py-2.5 rounded-2xl border text-center font-bold text-xs flex items-center gap-2 justify-center transition-all ${isMe
-                          ? 'border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/30'
-                          : 'text-foreground hover:bg-muted/30'
+                        ? 'border-primary bg-primary/10 text-primary shadow-sm ring-1 ring-primary/30'
+                        : 'text-foreground hover:bg-muted/30'
                         }`}
                     >
                       <LazyImage
@@ -1005,7 +1038,9 @@ export const PlaySession: React.FC = () => {
                         alt="avatar"
                         className="h-6 w-6 rounded-full flex-shrink-0"
                       />
-                      <span className="truncate max-w-[100px]">{p.display_name}</span>
+                      <span className="truncate max-w-[120px]">
+                        {isMe ? studentIdentityName : getParticipantRealName(p)}
+                      </span>
                       {isMe && (
                         <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground font-black flex-shrink-0">
                           Kamu
@@ -1048,6 +1083,7 @@ export const PlaySession: React.FC = () => {
           <p className="text-sm text-foreground font-semibold">
             {countdown > 0 ? 'Harap bersiap!' : 'Memulai soal...'}
           </p>
+          {renderStudentIdentityPill('student-countdown-identity')}
         </motion.div>
       </div>
     );
@@ -1072,6 +1108,7 @@ export const PlaySession: React.FC = () => {
               Perhatikan layar Guru untuk melihat posisi peringkat kelas!
             </p>
           </div>
+          {renderStudentIdentityPill('student-leaderboard-wait-identity')}
           <div className="bg-primary/5 border border-primary/20 p-4 rounded-2xl w-full flex justify-between items-center">
             <span className="text-xs font-bold text-muted-foreground">Skor Anda saat ini:</span>
             <span className="text-sm font-black text-primary">{participant?.score ?? 0} Pts</span>
@@ -1090,7 +1127,7 @@ export const PlaySession: React.FC = () => {
 
     return (
       <div className="min-h-screen flex flex-col p-4 max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center justify-between border-b pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
           <button
             onClick={() => setShowPostSubmitReview(false)}
             className="flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground transition"
@@ -1098,9 +1135,12 @@ export const PlaySession: React.FC = () => {
             <ArrowLeft className="h-4 w-4" />
             Kembali ke Hasil Akhir
           </button>
-          <div className="flex items-center gap-2">
-            <Eye className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-black text-foreground">Detail Review Kuis</h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            {renderStudentIdentityPill('student-review-identity')}
+            <div className="flex items-center gap-2">
+              <Eye className="h-5 w-5 text-primary" />
+              <h2 className="text-lg font-black text-foreground">Detail Review Kuis</h2>
+            </div>
           </div>
         </div>
 
@@ -1295,6 +1335,10 @@ export const PlaySession: React.FC = () => {
             </div>
           )}
 
+          <div className="flex justify-center">
+            {renderStudentIdentityPill('student-result-identity')}
+          </div>
+
           {quiz?.closing_text && !isGameOver && (
             <div className="bg-primary/5 border border-primary/10 rounded-2xl p-4 text-center">
               <p className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1">Pesan Penutup</p>
@@ -1459,15 +1503,17 @@ export const PlaySession: React.FC = () => {
                     <div
                       key={p.id}
                       className={`flex items-center justify-between p-3 rounded-xl border transition ${p.id === participant?.id
-                          ? 'bg-primary/20 border-primary shadow-sm scale-102 font-black'
-                          : isTop3 ? bgColors[idx] : 'bg-background/40 border-border/50 text-foreground'
+                        ? 'bg-primary/20 border-primary shadow-sm scale-102 font-black'
+                        : isTop3 ? bgColors[idx] : 'bg-background/40 border-border/50 text-foreground'
                         }`}
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm font-black w-6 text-center">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-sm font-black w-6 text-center shrink-0">
                           {isTop3 ? medalIcons[idx] : `${idx + 1}`}
                         </span>
-                        <span className="text-xs font-bold truncate max-w-[150px]">{p.display_name}</span>
+                        <span className="text-xs font-bold truncate max-w-[150px]">
+                          {p.id === participant?.id ? studentIdentityName : getParticipantRealName(p)}
+                        </span>
                         {p.id === participant?.id && (
                           <span className="text-[9px] uppercase font-extrabold bg-primary/25 text-primary px-1.5 py-0.5 rounded-full border border-primary/25">
                             Anda
@@ -1583,8 +1629,8 @@ export const PlaySession: React.FC = () => {
                     handleProgressQuestion(idx);
                   }}
                   className={`px-4 py-2 rounded-xl text-xs font-black transition ${isLocked || isProgressing
-                      ? 'bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed opacity-50'
-                      : 'bg-primary text-primary-foreground hover:scale-102 active:scale-98'
+                    ? 'bg-zinc-800 text-zinc-500 border border-zinc-700 cursor-not-allowed opacity-50'
+                    : 'bg-primary text-primary-foreground hover:scale-102 active:scale-98'
                     }`}
                   disabled={isLocked || isProgressing}
                 >
@@ -1653,23 +1699,7 @@ export const PlaySession: React.FC = () => {
 
         <div className="flex items-center gap-2.5 flex-wrap justify-center">
           {renderLivesIndicator()}
-          <div
-            data-testid="student-quiz-identity"
-            className="inline-flex items-center gap-1.5 flex-wrap justify-center px-3 py-1 rounded-full bg-card border border-border/80 shadow-xs text-xs sm:text-sm"
-          >
-            <span className="font-extrabold text-foreground">{studentIdentityName}</span>
-            {studentRealName && participant?.display_name && participant.display_name !== studentRealName && (
-              <span className="text-[11px] font-medium text-muted-foreground">({participant.display_name})</span>
-            )}
-            {profile?.class_name && (
-              <span className="px-1.5 py-0.5 rounded-md bg-muted text-[10px] font-bold text-muted-foreground">
-                Kelas {profile.class_name}
-              </span>
-            )}
-            {quiz?.show_score_per_question !== false && (
-              <span className="font-black text-primary">• {participant?.score ?? 0} Pts</span>
-            )}
-          </div>
+          {renderStudentIdentityPill('student-quiz-identity', quiz?.show_score_per_question !== false)}
         </div>
 
         {/* Timer status */}
@@ -1875,19 +1905,19 @@ export const PlaySession: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               className={`fixed inset-x-4 bottom-4 md:inset-x-auto md:right-4 md:bottom-4 md:max-w-md glass-panel p-6 rounded-3xl shadow-2xl border-2 flex flex-col gap-4 z-50 ${quiz?.show_question_result !== false && quiz?.show_correct_answer !== false
-                  ? (isTimeoutQuestion
-                    ? 'border-amber-500 bg-amber-500/10 backdrop-blur-md'
-                    : isAnswerCorrect
-                      ? 'border-green-500 bg-green-50/15 backdrop-blur-md'
-                      : 'border-red-500 bg-red-50/15 backdrop-blur-md')
-                  : 'border-primary bg-primary/10 backdrop-blur-md'
+                ? (isTimeoutQuestion
+                  ? 'border-amber-500 bg-amber-500/10 backdrop-blur-md'
+                  : isAnswerCorrect
+                    ? 'border-green-500 bg-green-50/15 backdrop-blur-md'
+                    : 'border-red-500 bg-red-50/15 backdrop-blur-md')
+                : 'border-primary bg-primary/10 backdrop-blur-md'
                 }`}
             >
               {/* Top Row */}
               <div className="flex items-center gap-4">
                 <div className={`h-12 w-12 rounded-full flex items-center justify-center shrink-0 text-white font-black shadow-lg ${quiz?.show_question_result !== false && quiz?.show_correct_answer !== false
-                    ? (isTimeoutQuestion ? 'bg-amber-500' : isAnswerCorrect ? 'bg-green-600' : 'bg-red-600')
-                    : 'bg-primary'
+                  ? (isTimeoutQuestion ? 'bg-amber-500' : isAnswerCorrect ? 'bg-green-600' : 'bg-red-600')
+                  : 'bg-primary'
                   }`}>
                   {quiz?.show_question_result !== false && quiz?.show_correct_answer !== false
                     ? (isTimeoutQuestion ? <Clock className="h-6 w-6" /> : isAnswerCorrect ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />)

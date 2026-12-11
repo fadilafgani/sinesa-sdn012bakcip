@@ -825,8 +825,8 @@ export const sessionActions = {
         const data = res.data;
         if (res.success && data) {
           const currentParticipants = useParticipantStore.getState().participants;
-          const currentSig = currentParticipants.map((p: Participant) => `${p.id}:${p.score}:${p.display_name}`).sort().join(',');
-          const newSig = data.map((p: Participant) => `${p.id}:${p.score}:${p.display_name}`).sort().join(',');
+          const currentSig = currentParticipants.map((p: Participant) => `${p.id}:${p.score}:${p.display_name}:${p.student_full_name || ''}:${p.class_name || ''}`).sort().join(',');
+          const newSig = data.map((p: Participant) => `${p.id}:${p.score}:${p.display_name}:${p.student_full_name || ''}:${p.class_name || ''}`).sort().join(',');
           if (currentSig !== newSig) {
             useParticipantStore.setState({ participants: data as Participant[] });
           }

@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/utils/response.php';
 require_once __DIR__ . '/utils/request.php';
+require_once __DIR__ . '/utils/user_schema.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/jwt.php';
 
@@ -25,6 +26,7 @@ require_once __DIR__ . '/config/jwt.php';
 handle_cors_preflight();
 
 $pdo = get_db();
+ensure_user_import_schema($pdo);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method !== 'GET') {
@@ -73,6 +75,8 @@ try {
             p.violation_count,
             p.is_completed,
             p.joined_at,
+            pr.full_name AS student_full_name,
+            pr.class_name AS class_name,
             pr.avatar_url,
             COALESCE(ans.total_answers, 0) AS total_answered,
             COALESCE(ans.correct_answers, 0) AS correct_answers,
@@ -123,6 +127,8 @@ try {
             'session_id'        => (string)$row['session_id'],
             'student_id'        => $row['student_id'] !== null ? (string)$row['student_id'] : null,
             'display_name'      => (string)$row['display_name'],
+            'student_full_name' => !empty($row['student_full_name']) ? (string)$row['student_full_name'] : null,
+            'class_name'        => !empty($row['class_name']) ? (string)$row['class_name'] : null,
             'score'             => (int)$row['score'],
             'rank'              => $rank++,
             'lives'             => (int)$row['lives'],

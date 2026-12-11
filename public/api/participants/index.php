@@ -21,6 +21,7 @@ require_once __DIR__ . '/../middleware/auth.php';
 handle_cors_preflight();
 
 $pdo = get_db();
+ensure_user_import_schema($pdo);
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 /**
@@ -157,6 +158,8 @@ function format_participant_row(array $row, ?array $stats = null): array {
         'session_id'        => (string)$row['session_id'],
         'student_id'        => $row['student_id'] !== null ? (string)$row['student_id'] : null,
         'display_name'      => (string)$row['display_name'],
+        'student_full_name' => !empty($row['student_full_name']) ? (string)$row['student_full_name'] : null,
+        'class_name'        => !empty($row['class_name']) ? (string)$row['class_name'] : null,
         'score'             => (int)($row['score'] ?? 0),
         'lives'             => (int)($row['lives'] ?? 3),
         'skipped_questions' => $skipped,
@@ -232,11 +235,12 @@ try {
             }
             if ($searchFilter !== '') {
                 $like = '%' . $searchFilter . '%';
-                $where[] = '(p.display_name LIKE :q1 OR pr.email LIKE :q2 OR pr.class_name LIKE :q3 OR q.title LIKE :q4)';
+                $where[] = '(p.display_name LIKE :q1 OR pr.email LIKE :q2 OR pr.class_name LIKE :q3 OR q.title LIKE :q4 OR pr.full_name LIKE :q5)';
                 $params[':q1'] = $like;
                 $params[':q2'] = $like;
                 $params[':q3'] = $like;
                 $params[':q4'] = $like;
+                $params[':q5'] = $like;
             }
 
             $whereSql = implode(' AND ', $where);
@@ -250,6 +254,7 @@ try {
                     p.violation_count,
                     p.is_completed,
                     p.joined_at,
+                    pr.full_name AS student_full_name,
                     pr.email AS student_email,
                     pr.class_name AS class_name,
                     s.status AS session_status,
@@ -292,6 +297,7 @@ try {
                     'session_completed_at' => $row['session_completed_at'] !== null ? (string)$row['session_completed_at'] : null,
                     'student_id'           => $row['student_id'] !== null ? (string)$row['student_id'] : null,
                     'display_name'         => (string)$row['display_name'],
+                    'student_full_name'    => !empty($row['student_full_name']) ? (string)$row['student_full_name'] : null,
                     'student_email'        => $row['student_email'] !== null ? (string)$row['student_email'] : null,
                     'class_name'           => $row['class_name'] !== null ? (string)$row['class_name'] : null,
                     'student_type'         => !empty($row['student_id']) ? 'Akun Terdaftar' : 'Tamu',
@@ -323,6 +329,8 @@ try {
 
             $stmt = $pdo->prepare("
                 SELECT p.*,
+                       pr.full_name AS student_full_name,
+                       pr.class_name AS class_name,
                        s.id AS s_id, s.quiz_id AS s_quiz_id, s.host_id AS s_host_id,
                        s.status AS s_status, s.current_stage AS s_current_stage,
                        s.current_question_index AS s_current_question_index,
@@ -347,6 +355,7 @@ try {
                        q.duration_per_question AS q_duration_per_question,
                        q.thumbnail_url AS q_thumbnail_url
                 FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
                 LEFT JOIN quiz_sessions s ON p.session_id = s.id
                 LEFT JOIN quizzes q ON s.quiz_id = q.id
                 WHERE p.id = :id
@@ -404,7 +413,13 @@ try {
 
         // 2. Single Participant by ID
         if ($id !== '') {
-            $stmt = $pdo->prepare("SELECT * FROM participants WHERE id = :id LIMIT 1");
+            $stmt = $pdo->prepare("
+                SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE p.id = :id
+                LIMIT 1
+            ");
             $stmt->execute([':id' => $id]);
             $row = $stmt->fetch();
 
@@ -474,8 +489,10 @@ try {
         // 4. By Session ID & Display Name (maybeSingle)
         if ($sessionId !== '' && $displayName !== '') {
             $stmt = $pdo->prepare("
-                SELECT * FROM participants 
-                WHERE session_id = :sid AND display_name = :dname 
+                SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE p.session_id = :sid AND p.display_name = :dname 
                 LIMIT 1
             ");
             $stmt->execute([':sid' => $sessionId, ':dname' => $displayName]);
@@ -490,8 +507,10 @@ try {
         // 5. By Session ID & Student ID (maybeSingle)
         if ($sessionId !== '' && $studentId !== '') {
             $stmt = $pdo->prepare("
-                SELECT * FROM participants 
-                WHERE session_id = :sid AND student_id = :stid 
+                SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE p.session_id = :sid AND p.student_id = :stid 
                 LIMIT 1
             ");
             $stmt->execute([':sid' => $sessionId, ':stid' => $studentId]);
@@ -515,7 +534,13 @@ try {
             }
 
             $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
-            $stmt = $pdo->prepare("SELECT * FROM participants WHERE session_id IN ($placeholders) ORDER BY joined_at ASC");
+            $stmt = $pdo->prepare("
+                SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE p.session_id IN ($placeholders)
+                ORDER BY p.joined_at ASC
+            ");
             $stmt->execute($cleanIds);
             $rows = $stmt->fetchAll();
             send_success_response(array_map('format_participant_row', $rows));
@@ -524,9 +549,11 @@ try {
         // 7. All participants for a session (Session lobby or leaderboard)
         if ($sessionId !== '') {
             $stmt = $pdo->prepare("
-                SELECT * FROM participants 
-                WHERE session_id = :sid 
-                ORDER BY score DESC, joined_at ASC
+                SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+                FROM participants p
+                LEFT JOIN profiles pr ON p.student_id = pr.id
+                WHERE p.session_id = :sid 
+                ORDER BY p.score DESC, p.joined_at ASC
             ");
             $stmt->execute([':sid' => $sessionId]);
             $rows = $stmt->fetchAll();
@@ -555,6 +582,11 @@ try {
         $auth = get_optional_auth();
         $authUserId = (string)($auth['sub'] ?? '');
         $authUserRole = (string)($auth['role'] ?? '');
+
+        // Authenticated students always link to their real profile if client omitted student_id
+        if ($studentId === null && $authUserId !== '' && $authUserRole === 'student') {
+            $studentId = $authUserId;
+        }
 
         // If client claims a student_id, verify auth token matches
         if ($studentId !== null) {
@@ -590,8 +622,10 @@ try {
 
         // 2. Check for duplicate display_name in the same session
         $dupStmt = $pdo->prepare("
-            SELECT * FROM participants 
-            WHERE session_id = :sid AND display_name = :dname 
+            SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+            FROM participants p
+            LEFT JOIN profiles pr ON p.student_id = pr.id
+            WHERE p.session_id = :sid AND p.display_name = :dname 
             LIMIT 1
         ");
         $dupStmt->execute([':sid' => $sessionId, ':dname' => $displayName]);
@@ -650,7 +684,13 @@ try {
             ':is_completed'      => $isCompleted,
         ]);
 
-        $selStmt = $pdo->prepare("SELECT * FROM participants WHERE id = :id LIMIT 1");
+        $selStmt = $pdo->prepare("
+            SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+            FROM participants p
+            LEFT JOIN profiles pr ON p.student_id = pr.id
+            WHERE p.id = :id
+            LIMIT 1
+        ");
         $selStmt->execute([':id' => $id]);
         $newPart = $selStmt->fetch();
 
@@ -794,7 +834,13 @@ try {
             $updStmt->execute($params);
         }
 
-        $refStmt = $pdo->prepare("SELECT * FROM participants WHERE id = :id LIMIT 1");
+        $refStmt = $pdo->prepare("
+            SELECT p.*, pr.full_name AS student_full_name, pr.class_name AS class_name
+            FROM participants p
+            LEFT JOIN profiles pr ON p.student_id = pr.id
+            WHERE p.id = :id
+            LIMIT 1
+        ");
         $refStmt->execute([':id' => $id]);
         $updated = $refStmt->fetch();
 

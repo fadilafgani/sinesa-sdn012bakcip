@@ -29,6 +29,7 @@ $scriptStartFloat = microtime(true);
 
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/request.php';
+require_once __DIR__ . '/../utils/user_schema.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/jwt.php';
 
@@ -201,6 +202,7 @@ if ($sessionId === '') {
 // Database Connection with graceful error handling
 try {
     $pdo = Database::getConnection(true);
+    ensure_user_import_schema($pdo);
 } catch (Throwable $dbErr) {
     error_log(sprintf("[SINESA_STREAM_AUDIT] DB_FATAL session_id=%s error=%s", $sessionId, $dbErr->getMessage()));
     send_sse_event('error', ['message' => 'Gagal menghubungkan ke database server']);
@@ -281,10 +283,12 @@ $pingCount = 0;
 $knownParticipantIds = [];
 try {
     $initPartStmt = $pdo->prepare("
-        SELECT id, session_id, student_id, display_name, score, lives, current_progress, joined_at
-        FROM participants 
-        WHERE session_id = :sid 
-        ORDER BY score DESC, joined_at ASC
+        SELECT p.id, p.session_id, p.student_id, p.display_name, p.score, p.lives, p.current_progress, p.joined_at,
+               pr.full_name AS student_full_name, pr.class_name AS class_name
+        FROM participants p
+        LEFT JOIN profiles pr ON p.student_id = pr.id
+        WHERE p.session_id = :sid 
+        ORDER BY p.score DESC, p.joined_at ASC
     ");
     $initPartStmt->execute([':sid' => $sessionId]);
     $initialParts = $initPartStmt->fetchAll();
@@ -296,13 +300,15 @@ try {
     if (!empty($initialParts)) {
         $syncedInitPayload = array_map(function($p) {
             return [
-                'id'           => (string)$p['id'],
-                'session_id'   => (string)$p['session_id'],
-                'student_id'   => $p['student_id'] !== null ? (string)$p['student_id'] : null,
-                'display_name' => (string)$p['display_name'],
-                'score'        => (int)$p['score'],
-                'lives'        => (int)$p['lives'],
-                'joined_at'    => (string)$p['joined_at'],
+                'id'                => (string)$p['id'],
+                'session_id'        => (string)$p['session_id'],
+                'student_id'        => $p['student_id'] !== null ? (string)$p['student_id'] : null,
+                'display_name'      => (string)$p['display_name'],
+                'student_full_name' => !empty($p['student_full_name']) ? (string)$p['student_full_name'] : null,
+                'class_name'        => !empty($p['class_name']) ? (string)$p['class_name'] : null,
+                'score'             => (int)$p['score'],
+                'lives'             => (int)$p['lives'],
+                'joined_at'         => (string)$p['joined_at'],
             ];
         }, $initialParts);
 
@@ -501,10 +507,12 @@ try {
             $partCount = (int)$row['part_count'];
             if ($partCount !== count($knownParticipantIds)) {
                 $allPartStmt = $pdo->prepare("
-                    SELECT id, session_id, student_id, display_name, score, lives, current_progress, joined_at
-                    FROM participants 
-                    WHERE session_id = :sid 
-                    ORDER BY score DESC, joined_at ASC
+                    SELECT p.id, p.session_id, p.student_id, p.display_name, p.score, p.lives, p.current_progress, p.joined_at,
+                           pr.full_name AS student_full_name, pr.class_name AS class_name
+                    FROM participants p
+                    LEFT JOIN profiles pr ON p.student_id = pr.id
+                    WHERE p.session_id = :sid 
+                    ORDER BY p.score DESC, p.joined_at ASC
                 ");
                 $allPartStmt->execute([':sid' => $sessionId]);
                 $currentParticipants = $allPartStmt->fetchAll();
@@ -523,13 +531,15 @@ try {
                 foreach ($newParticipants as $newP) {
                     send_sse_event('ParticipantJoined', [
                         'participant' => [
-                            'id'           => (string)$newP['id'],
-                            'session_id'   => (string)$newP['session_id'],
-                            'student_id'   => $newP['student_id'] !== null ? (string)$newP['student_id'] : null,
-                            'display_name' => (string)$newP['display_name'],
-                            'score'        => (int)$newP['score'],
-                            'lives'        => (int)$newP['lives'],
-                            'joined_at'    => (string)$newP['joined_at'],
+                            'id'                => (string)$newP['id'],
+                            'session_id'        => (string)$newP['session_id'],
+                            'student_id'        => $newP['student_id'] !== null ? (string)$newP['student_id'] : null,
+                            'display_name'      => (string)$newP['display_name'],
+                            'student_full_name' => !empty($newP['student_full_name']) ? (string)$newP['student_full_name'] : null,
+                            'class_name'        => !empty($newP['class_name']) ? (string)$newP['class_name'] : null,
+                            'score'             => (int)$newP['score'],
+                            'lives'             => (int)$newP['lives'],
+                            'joined_at'         => (string)$newP['joined_at'],
                         ],
                         'count'       => count($currentParticipants),
                         'timestamp'   => round(microtime(true) * 1000)
@@ -553,13 +563,15 @@ try {
                 if ($leftCount > 0 || count($newParticipants) > 1) {
                     $syncedPayload = array_map(function($p) {
                         return [
-                            'id'           => (string)$p['id'],
-                            'session_id'   => (string)$p['session_id'],
-                            'student_id'   => $p['student_id'] !== null ? (string)$p['student_id'] : null,
-                            'display_name' => (string)$p['display_name'],
-                            'score'        => (int)$p['score'],
-                            'lives'        => (int)$p['lives'],
-                            'joined_at'    => (string)$p['joined_at'],
+                            'id'                => (string)$p['id'],
+                            'session_id'        => (string)$p['session_id'],
+                            'student_id'        => $p['student_id'] !== null ? (string)$p['student_id'] : null,
+                            'display_name'      => (string)$p['display_name'],
+                            'student_full_name' => !empty($p['student_full_name']) ? (string)$p['student_full_name'] : null,
+                            'class_name'        => !empty($p['class_name']) ? (string)$p['class_name'] : null,
+                            'score'             => (int)$p['score'],
+                            'lives'             => (int)$p['lives'],
+                            'joined_at'         => (string)$p['joined_at'],
                         ];
                     }, $currentParticipants);
 
@@ -613,7 +625,7 @@ try {
                     SELECT 
                         p.id, p.session_id, p.student_id, p.display_name, p.score, p.lives, 
                         p.current_progress, p.is_completed, p.joined_at,
-                        pr.avatar_url
+                        pr.full_name AS student_full_name, pr.class_name AS class_name, pr.avatar_url
                     FROM participants p
                     LEFT JOIN profiles pr ON p.student_id = pr.id
                     WHERE p.session_id = :sid 
@@ -625,11 +637,13 @@ try {
                 $rankIdx = 1;
                 $leaderboardPayload = array_map(function($p) use (&$rankIdx) {
                     return [
-                        'id'               => (string)$p['id'],
-                        'session_id'       => (string)$p['session_id'],
-                        'student_id'       => $p['student_id'] !== null ? (string)$p['student_id'] : null,
-                        'display_name'     => (string)$p['display_name'],
-                        'score'            => (int)$p['score'],
+                        'id'                => (string)$p['id'],
+                        'session_id'        => (string)$p['session_id'],
+                        'student_id'        => $p['student_id'] !== null ? (string)$p['student_id'] : null,
+                        'display_name'      => (string)$p['display_name'],
+                        'student_full_name' => !empty($p['student_full_name']) ? (string)$p['student_full_name'] : null,
+                        'class_name'        => !empty($p['class_name']) ? (string)$p['class_name'] : null,
+                        'score'             => (int)$p['score'],
                         'rank'             => $rankIdx++,
                         'lives'            => (int)$p['lives'],
                         'avatar_url'       => $p['avatar_url'] !== null ? (string)$p['avatar_url'] : null,

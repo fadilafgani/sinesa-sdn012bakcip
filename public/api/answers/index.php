@@ -229,9 +229,9 @@ function handle_export_session_xlsx(PDO $pdo, array $session, string $participan
         }
     }
 
-    // Fetch participants with class_name from profiles
+    // Fetch participants with full_name and class_name from profiles
     $pSql = "
-        SELECT p.*, pr.class_name AS profile_class_name
+        SELECT p.*, pr.full_name AS profile_full_name, pr.class_name AS profile_class_name
         FROM participants p
         LEFT JOIN profiles pr ON p.student_id = pr.id
         WHERE p.session_id = :sid
@@ -307,6 +307,11 @@ function handle_export_session_xlsx(PDO $pdo, array $session, string $participan
     foreach ($participants as $rankIdx => $p) {
         $pid = (string)$p['id'];
         $pAnswers = $answersMap[$pid] ?? [];
+        $realName = trim((string)($p['profile_full_name'] ?? ''));
+        $dispName = trim((string)($p['display_name'] ?? ''));
+        $studentLabel = $realName !== ''
+            ? ($dispName !== '' && $dispName !== $realName ? "{$realName} ({$dispName})" : $realName)
+            : ($dispName !== '' ? $dispName : 'Peserta');
         $className = !empty($p['profile_class_name']) ? (string)$p['profile_class_name'] : '-';
         $studentType = !empty($p['student_id']) ? 'Akun Terdaftar' : 'Tamu';
         $pStatusLabel = !empty($p['is_completed']) ? 'Selesai' : 'Aktif';
@@ -348,7 +353,7 @@ function handle_export_session_xlsx(PDO $pdo, array $session, string $participan
             $respSec = $ans !== null ? round(((int)($ans['response_time_ms'] ?? 0)) / 1000, 1) : 0;
 
             $detailRows[] = [
-                (string)$p['display_name'],
+                $studentLabel,
                 $className,
                 (string)($qIdx + 1),
                 (string)$q['question_text'],
@@ -367,7 +372,7 @@ function handle_export_session_xlsx(PDO $pdo, array $session, string $participan
 
         $summaryRows[] = [
             (string)($rankIdx + 1),
-            (string)$p['display_name'],
+            $studentLabel,
             $className,
             $studentType,
             $pStatusLabel,

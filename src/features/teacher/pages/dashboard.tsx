@@ -14,6 +14,7 @@ import { showConfirm, showError, showSuccess } from '@/shared/utils/swal';
 import { AuthService } from '@/features/auth/services/auth.service';
 import { AppShell } from '@/shared/components/app-shell';
 import { buildModuleNavItems } from '@/shared/utils/module-nav';
+import { getParticipantRealName, getParticipantNickname } from '@/shared/utils/participant-name';
 
 export interface TeacherDashboardProps {
   initialTab?: 'quizzes' | 'history';
@@ -119,6 +120,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ initialTab =
     if (!q) return historyItems;
     return historyItems.filter((item) =>
       item.display_name.toLowerCase().includes(q) ||
+      (item.student_full_name && item.student_full_name.toLowerCase().includes(q)) ||
       (item.student_email && item.student_email.toLowerCase().includes(q)) ||
       (item.class_name && item.class_name.toLowerCase().includes(q)) ||
       item.quiz_title.toLowerCase().includes(q)
@@ -716,16 +718,24 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ initialTab =
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-xs font-semibold">
-                    {filteredHistory.map((item) => (
+                    {filteredHistory.map((item) => {
+                      const realName = getParticipantRealName(item);
+                      const nick = getParticipantNickname(item, realName);
+                      return (
                       <tr key={item.participant_id} className="hover:bg-muted/10 transition">
                         <td className="px-4 py-3.5 sm:px-5">
                           <button
                             type="button"
-                            onClick={() => setHistorySearch(item.display_name)}
+                            onClick={() => setHistorySearch(realName)}
                             className="text-left hover:text-primary transition cursor-pointer"
                             title="Klik untuk memfilter siswa ini"
                           >
-                            <div className="font-bold text-foreground">{item.display_name}</div>
+                            <div className="font-bold text-foreground">
+                              {realName}
+                              {nick && (
+                                <span className="ml-1 text-[10px] font-medium text-muted-foreground">({nick})</span>
+                              )}
+                            </div>
                             <div className="text-[10px] text-muted-foreground font-medium">
                               {item.class_name ? `Kelas ${item.class_name}` : item.student_type}
                             </div>
@@ -784,7 +794,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ initialTab =
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
