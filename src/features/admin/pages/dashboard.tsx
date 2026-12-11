@@ -1055,12 +1055,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'da
   const adminPageTitle =
     adminNavItems.find((item) => item.id === activeTab)?.label || 'Dashboard';
 
+  const adminDescriptions: Record<NonNullable<AdminDashboardProps['initialTab']>, string> = {
+    dashboard: 'Pantau ringkasan pengguna, statistik kuis, sesi aktif, dan aktivitas sistem secara realtime.',
+    users: 'Kelola akun Admin, Guru, dan Siswa, impor massal Excel, serta proses pemulihan kata sandi.',
+    quizzes: 'Tinjau seluruh kuis dan sesi evaluasi yang dibuat guru, status aktif, serta detail peserta.',
+    logs: 'Telusuri riwayat aktivitas login, perubahan konfigurasi, dan catatan pelanggaran sistem.',
+    settings: 'Atur identitas sekolah, logo, tema warna, kebijakan registrasi akun, dan akses peserta tamu.',
+  };
+
   return (
     <>
       <AppShell
         roleLabel="Admin"
         roleFullLabel="Administrator"
         pageTitle={adminPageTitle}
+        pageDescription={adminDescriptions[activeTab]}
         navItems={adminNavItems}
         onLogout={handleLogout}
         brandLogoTestId="admin-brand-logo"

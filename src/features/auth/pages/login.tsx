@@ -536,6 +536,17 @@ export const Login: React.FC = () => {
             )}
           </div>
 
+          <p
+            data-testid="auth-tab-description"
+            className="mb-4 text-xs text-muted-foreground leading-relaxed text-center"
+          >
+            {authTab === 'login'
+              ? 'Masuk menggunakan email, kata sandi, dan peran akun Anda (Admin, Guru, atau Siswa) untuk mengakses dashboard.'
+              : authTab === 'register'
+                ? 'Buat akun baru sebagai Guru atau Siswa menggunakan email aktif untuk mulai mengelola atau mengikuti kuis.'
+                : 'Ikuti kuis langsung tanpa login menggunakan 6 digit kode PIN dari guru dan nama tampilan Anda.'}
+          </p>
+
           {isMock && (
             <div className="mb-5 flex gap-2.5 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3.5 text-xs text-amber-600 dark:text-amber-400">
               <AlertCircle className="h-5 w-5 shrink-0" />

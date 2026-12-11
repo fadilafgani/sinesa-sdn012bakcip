@@ -134,14 +134,27 @@ export const PlaySession: React.FC = () => {
   const [shuffledMatches, setShuffledMatches] = useState<string[]>([]);
   const [isProgressing, setIsProgressing] = useState(false);
 
-  // Mode Santai & Lives configuration
-  const isCasualMode = (session?.quiz_mode === 'santai') || (quiz?.quiz_mode === 'santai');
+  // Mode Santai & Lives configuration (matched with backend submit.php)
+  const isCasualMode = (session?.quiz_mode ?? quiz?.quiz_mode ?? 'serius') === 'santai';
   const maxLives = session?.lives_count ?? quiz?.lives_count ?? 3;
   const currentLives = typeof lives === 'number' ? Math.max(0, lives) : (typeof participant?.lives === 'number' ? Math.max(0, participant.lives) : maxLives);
   const isOutOfLives = isCasualMode && maxLives > 0 && currentLives <= 0;
 
   const renderLivesIndicator = () => {
-    if (!isCasualMode || maxLives <= 0) return null;
+    if (!isCasualMode) return null;
+
+    if (maxLives <= 0) {
+      return (
+        <div
+          data-testid="lives-unlimited-badge"
+          title="Mode Santai tanpa batas nyawa. Jawaban salah tidak mengurangi nyawa."
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-semibold shadow-sm"
+        >
+          <span className="text-[10px] font-black tracking-wider uppercase">Nyawa:</span>
+          <span className="font-black">∞ (Tanpa Batas)</span>
+        </div>
+      );
+    }
 
     const isDepleted = currentLives <= 0;
     const isCritical = currentLives === 1;
@@ -159,6 +172,7 @@ export const PlaySession: React.FC = () => {
         data-lives={currentLives}
         data-max-lives={maxLives}
         data-status={isDepleted ? 'depleted' : 'active'}
+        title="Setiap jawaban salah mengurangi 1 nyawa. Waktu habis tidak mengurangi nyawa."
         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold shadow-sm transition-all duration-300 ${containerStyle}`}
       >
         <span className="text-[10px] font-black tracking-wider uppercase mr-0.5">
@@ -173,13 +187,16 @@ export const PlaySession: React.FC = () => {
                 <Heart
                   key={i}
                   data-active={isActive ? 'true' : 'false'}
-                  className={`h-4.5 w-4.5 transition-all duration-300 ${isActive
+                  className={`h-4 w-4 transition-all duration-300 ${isActive
                       ? 'fill-red-500 text-red-500 drop-shadow-sm scale-100'
                       : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600 opacity-60 scale-95'
                     }`}
                 />
               );
             })}
+            <span className="text-[11px] font-black ml-0.5 tabular-nums">
+              {currentLives}/{maxLives}
+            </span>
           </div>
         ) : (
           <div className="flex items-center gap-1" data-testid="lives-counter-container">
@@ -189,7 +206,7 @@ export const PlaySession: React.FC = () => {
                   : 'fill-zinc-300/40 text-zinc-400 dark:fill-zinc-800 dark:text-zinc-600'
                 }`}
             />
-            <span className={`text-xs font-black ${currentLives > 0 ? 'text-red-500' : 'text-zinc-500'}`}>
+            <span className={`text-xs font-black tabular-nums ${currentLives > 0 ? 'text-red-500' : 'text-zinc-500'}`}>
               {currentLives} / {maxLives}
             </span>
           </div>
@@ -881,6 +898,38 @@ export const PlaySession: React.FC = () => {
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase mt-2 bg-primary/15 text-primary border border-primary/20">
               {session.quiz_mode === 'santai' ? '🎮 Mode Santai / Adventure' : '🔒 Mode Serius (Ujian)'}
             </div>
+          </div>
+
+          <div
+            data-testid="lobby-lives-rule"
+            className={`rounded-2xl p-3.5 border text-left text-xs leading-relaxed ${
+              isCasualMode && maxLives > 0
+                ? 'bg-red-500/5 border-red-500/20 text-foreground'
+                : 'bg-muted/40 border-border text-muted-foreground'
+            }`}
+          >
+            {isCasualMode && maxLives > 0 ? (
+              <>
+                <span className="font-bold text-red-600 dark:text-red-400 block mb-0.5">
+                  ❤️ Aturan Nyawa ({maxLives} Kesempatan)
+                </span>
+                Setiap jawaban salah mengurangi 1 nyawa, sedangkan waktu habis tidak mengurangi nyawa. Jika nyawa habis (0), pengerjaanmu berakhir.
+              </>
+            ) : isCasualMode ? (
+              <>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-0.5">
+                  ∞ Mode Santai Tanpa Batas Nyawa
+                </span>
+                Jawaban salah tidak mengurangi nyawa. Kerjakan seluruh soal dengan santai sebelum waktu habis.
+              </>
+            ) : (
+              <>
+                <span className="font-bold text-foreground block mb-0.5">
+                  🎓 Aturan Mode Serius (Ujian)
+                </span>
+                Tidak menggunakan pengurangan nyawa. Jawab setiap soal dengan teliti sebelum waktu habis.
+              </>
+            )}
           </div>
 
           {quiz?.opening_text && (
@@ -1864,12 +1913,17 @@ export const PlaySession: React.FC = () => {
                         : (isTimeoutQuestion ? 'Waktu pengerjaan telah habis.' : 'Jawaban Anda telah berhasil disimpan.'))
                     }
                   </p>
-                  {isCasualMode && !isTimeoutQuestion && (quiz?.show_question_result !== false && quiz?.show_correct_answer !== false) && !isAnswerCorrect && (
-                    <p className="text-[10px] text-red-500 font-extrabold mt-1">
+                  {isCasualMode && maxLives > 0 && !isTimeoutQuestion && isAnswerCorrect === false && (
+                    <p data-testid="feedback-life-deducted" className="text-[11px] text-red-500 font-extrabold mt-1">
                       {isOutOfLives
-                        ? '💔 Nyawa Anda telah habis! Anda tidak dapat menjawab soal lagi.'
-                        : `💔 Kehilangan 1 Nyawa! Sisa Nyawa: ${currentLives}`
+                        ? `💔 Nyawa habis (0/${maxLives})! Kesempatan menjawab pada sesi ini telah berakhir.`
+                        : `💔 -1 Nyawa (Jawaban salah). Sisa nyawa: ${currentLives} dari ${maxLives}.`
                       }
+                    </p>
+                  )}
+                  {isCasualMode && maxLives > 0 && isTimeoutQuestion && (
+                    <p data-testid="timeout-lives-safe" className="text-[11px] text-amber-600 dark:text-amber-400 font-bold mt-1">
+                      ℹ️ Waktu habis tidak mengurangi nyawa. Sisa nyawa tetap: {currentLives}/{maxLives}.
                     </p>
                   )}
                 </div>

@@ -1254,8 +1254,13 @@ export const HostSession: React.FC = () => {
     <div className="min-h-dvh px-4 py-5 sm:p-6">
       {renderConnectionToast()}
       <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between border-b pb-4 mb-6">
-          <h1 className="text-lg font-black text-foreground">{settings.app_name || 'SINESA'} Live Host</h1>
+        <div className="flex items-center justify-between gap-3 flex-wrap border-b pb-4 mb-6">
+          <div className="min-w-0">
+            <h1 className="text-lg font-black text-foreground">{settings.app_name || 'SINESA'} Live Host</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Bagikan kode PIN ke peserta, kendalikan alur soal, dan pantau skor secara realtime.
+            </p>
+          </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />
             <button

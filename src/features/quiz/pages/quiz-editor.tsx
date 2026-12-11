@@ -927,6 +927,11 @@ export const QuizEditor: React.FC = () => {
         roleLabel={navRole === 'admin' ? 'Admin' : 'Guru'}
         roleFullLabel={navRole === 'admin' ? 'Administrator' : 'Guru'}
         pageTitle={isNew ? 'Buat Kuis Baru' : 'Edit Kuis'}
+        pageDescription={
+          isNew
+            ? 'Susun informasi kuis, mode ujian, durasi soal, media pendukung, dan kunci jawaban untuk kuis baru.'
+            : 'Perbarui detail kuis, urutan soal, durasi, media pendukung, serta kunci jawaban yang sudah tersimpan.'
+        }
         navItems={editorNavItems}
         onLogout={handleLogout}
         isMock={isMock}
@@ -1133,18 +1138,23 @@ export const QuizEditor: React.FC = () => {
                     </button>
                   </div>
                   {watch('lives_count') > 0 && (
-                    <div className="flex items-center justify-between gap-4 pt-1">
-                      <span className="text-xs text-muted-foreground font-semibold">Jumlah Nyawa:</span>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          {...register('lives_count', { valueAsNumber: true })}
-                          className="w-16 rounded-lg border border-border bg-background px-2.5 py-1 text-center text-xs font-bold focus:border-amber-500 outline-none"
-                        />
-                        <span className="text-xs text-muted-foreground font-medium">kesempatan</span>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-xs text-muted-foreground font-semibold">Jumlah Nyawa:</span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            {...register('lives_count', { valueAsNumber: true })}
+                            className="w-16 rounded-lg border border-border bg-background px-2.5 py-1 text-center text-xs font-bold focus:border-amber-500 outline-none"
+                          />
+                          <span className="text-xs text-muted-foreground font-medium">kesempatan</span>
+                        </div>
                       </div>
+                      <p className="text-[10px] text-muted-foreground leading-relaxed">
+                        Setiap jawaban salah mengurangi 1 nyawa (waktu habis tidak mengurangi nyawa). Jika nyawa habis (0), pengerjaan peserta berakhir.
+                      </p>
                     </div>
                   )}
                 </div>

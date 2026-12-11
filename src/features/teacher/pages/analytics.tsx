@@ -1089,6 +1089,7 @@ export const Analytics: React.FC = () => {
         roleLabel={navRole === 'admin' ? 'Admin' : 'Guru'}
         roleFullLabel={navRole === 'admin' ? 'Administrator' : 'Guru'}
         pageTitle="Analisis Kuis"
+        pageDescription="Lihat rata-rata skor, sebaran jawaban per soal, detail jawaban tiap siswa, dan unduh laporan Excel, CSV, atau PDF."
         navItems={analyticsNavItems}
         onLogout={handleLogout}
         headerActions={exportButtons}

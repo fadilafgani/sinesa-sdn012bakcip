@@ -407,6 +407,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ initialTab =
         roleLabel="Guru"
         roleFullLabel="Guru"
         pageTitle={activeTab === 'quizzes' ? 'Dashboard' : 'Riwayat Siswa'}
+        pageDescription={
+          activeTab === 'quizzes'
+            ? 'Kelola daftar kuis pembelajaran Anda, luncurkan sesi live, atau ubah soal dan pengaturan kuis.'
+            : 'Pantau riwayat pengerjaan, nilai, akurasi, dan status penyelesaian siswa pada seluruh kuis Anda.'
+        }
         navItems={teacherNavItems}
         onLogout={handleLogout}
         brandLogoTestId="teacher-brand-logo"

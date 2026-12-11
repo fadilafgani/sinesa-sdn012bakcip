@@ -116,10 +116,12 @@ export const answerActions = {
       }
 
       const newScore = participant.score + scoreAwarded;
+      const depletedInMock = session.quiz_mode === 'santai' && initialLives > 0 && newLives <= 0;
       const updatedPart = {
         ...participant,
         score: newScore,
         lives: newLives,
+        is_completed: Boolean(participant.is_completed || depletedInMock),
         question_status: updatedStatuses,
         skipped_questions: updatedSkipped
       };
@@ -137,7 +139,8 @@ export const answerActions = {
         hasAnswered: true,
         isAnswerCorrect: isTimeout ? null : isCorrect,
         scoreAwarded,
-        answersMap: { ...currentAnswersMap, [currentQuestion.id]: newAnswer }
+        answersMap: { ...currentAnswersMap, [currentQuestion.id]: newAnswer },
+        ...(depletedInMock ? { isCompleted: true } : {})
       });
       return;
     }
@@ -276,7 +279,9 @@ export const answerActions = {
     const responseTime = questionStartedAt > 0 ? Date.now() - questionStartedAt : 0;
     const scoreAwarded = (isCorrect && !isTimeout) ? currentQuestion.points : 0;
 
-    let newLives = useParticipantStore.getState().lives;
+    const prevLives = useParticipantStore.getState().lives;
+    const prevSkipped = useAnswerStore.getState().skippedQuestions || [];
+    let newLives = prevLives;
     const quiz = useSessionStore.getState().quiz;
     const initialLives = session.lives_count ?? quiz?.lives_count ?? 3;
     if (!isCorrect && !isTimeout && session.quiz_mode === 'santai' && initialLives > 0) {
@@ -284,10 +289,9 @@ export const answerActions = {
     }
 
     const updatedStatuses = { ...questionStatus, [currentQuestion.id]: isTimeout ? ('skipped' as const) : ('answered' as const) };
-    const currentSkipped = useAnswerStore.getState().skippedQuestions || [];
-    const updatedSkipped = (isTimeout && !currentSkipped.includes(currentQuestion.id))
-      ? [...currentSkipped, currentQuestion.id]
-      : currentSkipped;
+    const updatedSkipped = (isTimeout && !prevSkipped.includes(currentQuestion.id))
+      ? [...prevSkipped, currentQuestion.id]
+      : prevSkipped;
 
     const newAnswer: Answer = {
       id: `ans-${isMock ? 'mock' : 'real'}-${Date.now()}`,
@@ -324,6 +328,9 @@ export const answerActions = {
       scoreAwarded
     });
 
+    let finalLives = newLives;
+    let alreadyCompleted = Boolean(participant.is_completed);
+
     const answersKey = `answers_${session.id}`;
     if (isMock) {
       if (!isTimeout) {
@@ -347,12 +354,21 @@ export const answerActions = {
           is_timeout: isTimeout,
         } as any);
 
-        if (subRes.success && (subRes.data as any)?.participant) {
-          const retPart = (subRes.data as any).participant;
-          useParticipantStore.setState({ participant: retPart, lives: retPart.lives });
-          if (retPart.is_completed) {
-            useAnswerStore.setState({ isCompleted: true });
-          }
+        if (!subRes.success) throw subRes.error;
+
+        const actualScore = isTimeout ? 0 : (subRes.data?.score_awarded ?? scoreAwarded);
+        const actualIsCorrect = isTimeout ? false : (subRes.data?.is_correct ?? isCorrect);
+        const retPart = (subRes.data as { participant?: Participant } | undefined)?.participant;
+
+        if (retPart) {
+          finalLives = retPart.lives !== undefined ? retPart.lives : newLives;
+          alreadyCompleted = Boolean(retPart.is_completed || (session.quiz_mode === 'santai' && initialLives > 0 && finalLives <= 0));
+          useParticipantStore.setState({ participant: retPart, lives: finalLives });
+          useAnswerStore.setState({
+            isAnswerCorrect: isTimeout ? null : actualIsCorrect,
+            scoreAwarded: actualScore,
+            ...(alreadyCompleted ? { isCompleted: true } : {}),
+          });
         } else {
           await ParticipantService.updateParticipant(participant.id, {
             score: newScore,
@@ -363,10 +379,20 @@ export const answerActions = {
         }
       } catch (e) {
         console.error('Failed to submit self-paced answer:', e);
+        useParticipantStore.setState({ participant, lives: prevLives });
+        useAnswerStore.setState({
+          questionStatus,
+          skippedQuestions: prevSkipped,
+          answersMap,
+          hasAnswered: false,
+          isAnswerCorrect: null,
+          scoreAwarded: 0,
+        });
+        return;
       }
     }
 
-    if (newLives === 0 && session.quiz_mode === 'santai' && initialLives > 0) {
+    if (!alreadyCompleted && finalLives === 0 && session.quiz_mode === 'santai' && initialLives > 0) {
       await answerActions.submitFinalQuiz();
     }
   },

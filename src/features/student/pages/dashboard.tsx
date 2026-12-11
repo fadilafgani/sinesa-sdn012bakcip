@@ -344,6 +344,7 @@ export const StudentDashboard: React.FC = () => {
         roleLabel="Siswa"
         roleFullLabel="Siswa"
         pageTitle="Dashboard"
+        pageDescription="Masukkan kode PIN dari guru untuk bergabung ke kuis live dan tinjau riwayat nilai kuis yang telah dikerjakan."
         navItems={studentNavItems}
         onLogout={handleLogout}
         brandLogoTestId="student-brand-logo"

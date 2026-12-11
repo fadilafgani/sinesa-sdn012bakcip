@@ -296,6 +296,7 @@ export const StudentProfile: React.FC = () => {
       roleLabel="Siswa"
       roleFullLabel="Siswa"
       pageTitle="Profil Saya"
+      pageDescription="Perbarui informasi identitas diri, foto profil, dan kata sandi akun siswa Anda dengan aman."
       navItems={studentNavItems}
       onLogout={handleLogout}
       brandLogoTestId="student-brand-logo"
