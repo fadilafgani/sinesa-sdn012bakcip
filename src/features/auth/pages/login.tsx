@@ -260,7 +260,7 @@ export const Login: React.FC = () => {
   useEffect(() => {
     if (user && profile && (isMock || apiClient.getAccessToken())) {
       if (profile.role === 'admin') {
-        navigate('/admin');
+        navigate('/admin/dashboard');
       } else if (profile.role === 'teacher') {
         navigate('/teacher/dashboard');
       } else {
@@ -345,7 +345,7 @@ export const Login: React.FC = () => {
         setLoading(false);
         // Redirect to dashboard
         if (role === 'admin') {
-          navigate('/admin');
+          navigate('/admin/dashboard');
         } else if (role === 'teacher') {
           navigate('/teacher/dashboard');
         } else {
@@ -382,7 +382,7 @@ export const Login: React.FC = () => {
           const userRole = profile?.role || 'student';
 
           if (userRole === 'admin') {
-            navigate('/admin');
+            navigate('/admin/dashboard');
           } else if (userRole === 'teacher') {
             navigate('/teacher/dashboard');
           } else {

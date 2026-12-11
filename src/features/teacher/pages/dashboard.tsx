@@ -6,25 +6,28 @@ import { ParticipantService, type TeacherStudentHistoryItem } from '@/features/p
 import type { Quiz } from '@/types';
 import { getSafeMediaUrl } from '@/shared/utils/media';
 import {
-  Plus, Edit2, Play, BarChart2, Trash2, LogOut, BookOpen, Clock, Layers,
+  Plus, Edit2, Play, BarChart2, Trash2, BookOpen, Clock, Layers,
   GraduationCap, KeyRound, X, History, Search, Users, Eye, AlertCircle
 } from 'lucide-react';
 import { apiClient } from '@/core/api-client';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { showConfirm, showError, showSuccess } from '@/shared/utils/swal';
-import { useSettingsStore } from '@/features/settings';
 import { AuthService } from '@/features/auth/services/auth.service';
+import { AppShell } from '@/shared/components/app-shell';
+import { buildModuleNavItems } from '@/shared/utils/module-nav';
 
-export const TeacherDashboard: React.FC = () => {
+export interface TeacherDashboardProps {
+  initialTab?: 'quizzes' | 'history';
+}
+
+export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ initialTab = 'quizzes' }) => {
   const { profile, signOut, isMock } = useAuthStore();
-  const settings = useSettingsStore(s => s.settings);
   const navigate = useNavigate();
   const location = useLocation();
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Tab & Student Quiz Attempt History states
-  const [activeTab, setActiveTab] = useState<'quizzes' | 'history'>('quizzes');
+  const activeTab = initialTab;
   const [historyItems, setHistoryItems] = useState<TeacherStudentHistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -32,7 +35,9 @@ export const TeacherDashboard: React.FC = () => {
   const [historySearch, setHistorySearch] = useState('');
 
   // Self-service Change Password Modal states
-  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(
+    () => new URLSearchParams(location.search).get('changePassword') === '1'
+  );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -382,64 +387,35 @@ export const TeacherDashboard: React.FC = () => {
     navigate('/login');
   };
 
+  const teacherNavItems = buildModuleNavItems({
+    role: 'teacher',
+    activeId: activeTab,
+    navigate,
+    isMock,
+    onOpenChangePassword: () => {
+      setChangePassError(null);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setShowChangePasswordModal(true);
+    },
+  });
+
   return (
-    <div className="min-h-dvh px-4 py-5 sm:p-6 lg:p-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap mb-6 sm:mb-8 border-b pb-4 sm:pb-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <img 
-              data-testid="teacher-brand-logo"
-              src={settings.app_logo || '/logo-sdn012.png'} 
-              alt={`Logo ${settings.school_name || 'Sekolah'}`}
-              className="h-10 w-10 object-contain rounded-2xl bg-white p-1 shadow shadow-primary/10 border shrink-0"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/logo-sdn012.png';
-              }}
-            />
-            <div className="min-w-0">
-              <h1 data-testid="teacher-brand-name" className="text-lg sm:text-xl font-bold text-foreground truncate">
-                {settings.app_name || 'SINESA'} Guru
-              </h1>
-              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider truncate">
-                {settings.school_name || 'Dashboard Pembelajaran'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <span className="text-sm font-semibold text-muted-foreground hidden md:inline">
-              Halo, <span className="text-foreground">{profile?.full_name}</span>
-            </span>
-            <ThemeToggle />
-            {!isMock && (
-              <button
-                type="button"
-                data-testid="btn-teacher-change-password"
-                onClick={() => {
-                  setChangePassError(null);
-                  setCurrentPassword('');
-                  setNewPassword('');
-                  setConfirmPassword('');
-                  setShowChangePasswordModal(true);
-                }}
-                className="flex items-center gap-2 rounded-xl bg-card border border-border hover:bg-muted px-3.5 py-2 min-h-[40px] text-xs font-semibold text-foreground transition"
-                title="Ubah Kata Sandi"
-              >
-                <KeyRound className="h-3.5 w-3.5 text-primary" />
-                <span className="hidden sm:inline">Ubah Sandi</span>
-              </button>
-            )}
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 rounded-xl bg-destructive/10 text-destructive border border-destructive/20 px-4 py-2 min-h-[40px] text-sm font-semibold transition hover:bg-destructive hover:text-white"
-            >
-              <LogOut className="h-4 w-4" />
-              Keluar
-            </button>
-          </div>
-        </div>
-
+    <>
+      <AppShell
+        roleLabel="Guru"
+        roleFullLabel="Guru"
+        pageTitle={activeTab === 'quizzes' ? 'Dashboard' : 'Riwayat Siswa'}
+        navItems={teacherNavItems}
+        onLogout={handleLogout}
+        brandLogoTestId="teacher-brand-logo"
+        brandNameTestId="teacher-brand-name"
+        isMock={isMock}
+        userName={profile?.full_name || 'Guru SINESA'}
+        userAvatarUrl={profile?.avatar_url}
+      >
+        <div className="max-w-6xl mx-auto">
         {/* Top welcome Card banner */}
         <div className="glass-panel p-5 sm:p-8 rounded-3xl mb-6 sm:mb-8 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-6">
           <div className="space-y-2 max-w-xl text-center md:text-left">
@@ -454,36 +430,6 @@ export const TeacherDashboard: React.FC = () => {
           >
             <Plus className="h-5 w-5 text-yellow-300" />
             Buat Kuis Baru
-          </button>
-        </div>
-
-        {/* Tab Navigation: Daftar Kuis vs Riwayat Siswa */}
-        <div className="flex items-center gap-2.5 mb-6 flex-wrap">
-          <button
-            type="button"
-            data-testid="tab-teacher-quizzes"
-            onClick={() => setActiveTab('quizzes')}
-            className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 min-h-[42px] text-xs font-bold transition cursor-pointer ${
-              activeTab === 'quizzes'
-                ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                : 'bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <BookOpen className="h-4 w-4" />
-            Daftar Kuis
-          </button>
-          <button
-            type="button"
-            data-testid="tab-teacher-history"
-            onClick={() => setActiveTab('history')}
-            className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 min-h-[42px] text-xs font-bold transition cursor-pointer ${
-              activeTab === 'history'
-                ? 'bg-primary text-primary-foreground shadow-md shadow-primary/20'
-                : 'bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            <History className="h-4 w-4" />
-            Riwayat Siswa
           </button>
         </div>
 
@@ -844,7 +790,8 @@ export const TeacherDashboard: React.FC = () => {
         <p className="mt-12 text-center text-xs text-muted-foreground font-semibold">
           Untuk SDN 012 Babakan Ciparay dari Telkom University
         </p>
-      </div>
+        </div>
+      </AppShell>
 
       {/* Teacher Self-Service Change Password Modal */}
       {showChangePasswordModal && (
@@ -937,6 +884,6 @@ export const TeacherDashboard: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

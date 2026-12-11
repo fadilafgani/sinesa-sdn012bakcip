@@ -45,7 +45,7 @@ export const HostSession: React.FC = () => {
 
   const { isMock, profile } = useAuthStore(useShallow(state => ({ isMock: state.isMock, profile: state.profile })));
   const settings = useSettingsStore(s => s.settings);
-  const { navigate } = useNavigation();
+  const { goToDashboard } = useNavigation();
   const {
     activeSession,
     quiz,
@@ -126,12 +126,12 @@ export const HostSession: React.FC = () => {
   const [pinCode, setPinCode] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
   const [isStartingGame, setIsStartingGame] = useState<boolean>(false);
-  
+
   // Zoom Media State
   const [zoomImage, setZoomImage] = useState<string | null>(null);
   const [zoomScale, setZoomScale] = useState<number>(1);
   const [zoomResetKey, setZoomResetKey] = useState<number>(0);
-  
+
   const handleCopyPin = async () => {
     if (!pinCode) return;
     try {
@@ -146,7 +146,7 @@ export const HostSession: React.FC = () => {
   // Diagnostics State
   const [showDiagnostics, setShowDiagnostics] = useState<boolean>(false);
   const [lastPollTime, setLastPollTime] = useState<string>('Never');
-  
+
   // Host Page Lifecycle State Machine
   const [hostState, setHostState] = useState<HostPageState>('loading');
   const [errorInfo, setErrorInfo] = useState<HostErrorInfo | null>(null);
@@ -561,7 +561,7 @@ export const HostSession: React.FC = () => {
           return;
         }
       }
-      
+
       console.log('HostSession: calling startQuiz()...');
       await startQuiz();
     } catch (err: any) {
@@ -673,7 +673,7 @@ export const HostSession: React.FC = () => {
             {window.location.origin}/
           </p>
         </div>
-        
+
         {/* Large Code Display */}
         <div className="space-y-2 flex flex-col items-center">
           <span className="text-[10px] uppercase font-bold text-muted-foreground">KODE PIN MASUK</span>
@@ -792,7 +792,7 @@ export const HostSession: React.FC = () => {
 
           {/* Large Countdown Timer circle */}
           <div className="flex items-center gap-4">
-            <div 
+            <div
               id="host-question-timer"
               data-testid="host-question-timer"
               data-timer-value={timer}
@@ -808,7 +808,7 @@ export const HostSession: React.FC = () => {
         {currentQuestion.media_url && (
           <div className="flex justify-center bg-card/50 rounded-3xl p-4 border max-h-[300px] overflow-hidden">
             {currentQuestion.media_type === 'image' && (
-              <div 
+              <div
                 className="relative group cursor-zoom-in overflow-hidden rounded-2xl max-h-[250px]"
                 onClick={() => {
                   setZoomImage(currentQuestion.media_url);
@@ -816,10 +816,10 @@ export const HostSession: React.FC = () => {
                   setZoomResetKey(prev => prev + 1);
                 }}
               >
-                <LazyImage 
-                  src={currentQuestion.media_url} 
-                  alt="Media soal" 
-                  className="max-h-[250px] object-contain rounded-2xl group-hover:scale-[1.02] transition-transform duration-300" 
+                <LazyImage
+                  src={currentQuestion.media_url}
+                  alt="Media soal"
+                  className="max-h-[250px] object-contain rounded-2xl group-hover:scale-[1.02] transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity duration-300">
                   <span className="text-white text-xs font-bold bg-zinc-900/80 px-3 py-1.5 rounded-full border border-white/10 backdrop-blur-sm">
@@ -880,15 +880,14 @@ export const HostSession: React.FC = () => {
               <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider mb-2">
                 {activeSession!.current_stage === 'question_result' ? 'Kunci Pasangan Pencocokan' : 'Daftar Item Pencocokan'}
               </h3>
-              
+
               {currentOptions.map((opt, idx) => (
-                <div 
+                <div
                   key={opt.id}
-                  className={`flex items-center justify-between p-4 rounded-2xl border transition duration-300 ${
-                    activeSession!.current_stage === 'question_result' 
-                      ? 'border-green-500 bg-green-500/10 text-green-750 dark:text-green-400 font-extrabold' 
-                      : 'border-border bg-background/50 font-bold'
-                  }`}
+                  className={`flex items-center justify-between p-4 rounded-2xl border transition duration-300 ${activeSession!.current_stage === 'question_result'
+                    ? 'border-green-500 bg-green-500/10 text-green-750 dark:text-green-400 font-extrabold'
+                    : 'border-border bg-background/50 font-bold'
+                    }`}
                 >
                   <div className="flex items-center gap-3 text-foreground">
                     <span className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-black">
@@ -896,12 +895,11 @@ export const HostSession: React.FC = () => {
                     </span>
                     <LatexRenderer content={opt.option_text} />
                   </div>
-                  
+
                   <div className="flex items-center gap-3">
                     <span className="text-muted-foreground text-xs font-semibold">🔗 dipasangkan dengan</span>
-                    <span className={`px-4 py-2 rounded-xl border text-xs font-black ${
-                      activeSession!.current_stage === 'question_result' ? 'bg-green-600 text-white border-transparent' : 'bg-muted text-muted-foreground'
-                    }`}>
+                    <span className={`px-4 py-2 rounded-xl border text-xs font-black ${activeSession!.current_stage === 'question_result' ? 'bg-green-600 text-white border-transparent' : 'bg-muted text-muted-foreground'
+                      }`}>
                       {activeSession!.current_stage === 'question_result' ? opt.match_text : '??'}
                     </span>
                   </div>
@@ -920,16 +918,15 @@ export const HostSession: React.FC = () => {
                 baseColor = isTrue ? 'bg-blue-600' : 'bg-red-600';
               }
 
-              const optionColor = activeSession!.current_stage === 'question_result' 
-                ? isCorrect ? 'bg-green-600 border-green-700 shadow-md scale-[1.01]' : 'opacity-40 bg-zinc-400' 
+              const optionColor = activeSession!.current_stage === 'question_result'
+                ? isCorrect ? 'bg-green-600 border-green-700 shadow-md scale-[1.01]' : 'opacity-40 bg-zinc-400'
                 : baseColor;
 
               return (
                 <div
                   key={opt.id}
-                  className={`rounded-2xl p-5 text-white font-bold text-lg flex items-center gap-4 transition duration-300 ${optionColor} ${
-                    currentQuestion.question_type === 'true_false' ? 'py-8 flex-col justify-center text-center' : ''
-                  }`}
+                  className={`rounded-2xl p-5 text-white font-bold text-lg flex items-center gap-4 transition duration-300 ${optionColor} ${currentQuestion.question_type === 'true_false' ? 'py-8 flex-col justify-center text-center' : ''
+                    }`}
                 >
                   {currentQuestion.question_type === 'true_false' ? (
                     <>
@@ -963,7 +960,7 @@ export const HostSession: React.FC = () => {
               <BarChart3 className="h-4 w-4 text-primary" />
               Distribusi Jawaban Siswa
             </h3>
-            
+
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={getChartData()}>
@@ -973,9 +970,9 @@ export const HostSession: React.FC = () => {
                     {getChartData().map((entry, index) => {
                       const baseColors = ['#ef4444', '#3b82f6', '#eab308', '#22c55e'];
                       return (
-                        <Cell 
-                          key={`cell-${index}`} 
-                          fill={entry.isCorrect ? '#16a34a' : baseColors[index % 4]} 
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={entry.isCorrect ? '#16a34a' : baseColors[index % 4]}
                         />
                       );
                     })}
@@ -1021,11 +1018,10 @@ export const HostSession: React.FC = () => {
                 >
                   <td className="px-6 py-4 text-foreground">
                     <div className="flex items-center gap-3">
-                      <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${
-                        idx === 0 ? 'bg-yellow-400 text-yellow-950' : 
-                        idx === 1 ? 'bg-zinc-300 text-zinc-800' : 
-                        idx === 2 ? 'bg-amber-600 text-amber-50' : 'bg-muted text-muted-foreground'
-                      }`}>
+                      <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${idx === 0 ? 'bg-yellow-400 text-yellow-950' :
+                        idx === 1 ? 'bg-zinc-300 text-zinc-800' :
+                          idx === 2 ? 'bg-amber-600 text-amber-50' : 'bg-muted text-muted-foreground'
+                        }`}>
                         {idx + 1}
                       </span>
                     </div>
@@ -1082,7 +1078,7 @@ export const HostSession: React.FC = () => {
           <Award className="h-16 w-16 text-yellow-400 mx-auto animate-pulse mb-3" />
           <h2 className="text-4xl font-black text-foreground tracking-tight">Kuis Selesai!</h2>
           <p className="text-sm text-muted-foreground font-semibold">Selamat kepada para pemenang podium!</p>
-          
+
           {quiz?.closing_text && (
             <div className="mt-6 bg-primary/5 rounded-2xl p-4 border border-primary/10 text-center max-w-md mx-auto">
               <p className="text-[10px] font-bold text-primary uppercase tracking-wider mb-1">Pesan Penutup</p>
@@ -1093,10 +1089,10 @@ export const HostSession: React.FC = () => {
 
         {/* Podium visualization blocks */}
         <div className="flex items-end justify-center gap-4 h-64 px-4 pt-10">
-          
+
           {/* Second Place */}
           {second && (
-            <motion.div 
+            <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 160, opacity: 1 }}
               transition={{ delay: 0.5, duration: 0.8 }}
@@ -1119,7 +1115,7 @@ export const HostSession: React.FC = () => {
 
           {/* First Place */}
           {first && (
-            <motion.div 
+            <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 210, opacity: 1 }}
               transition={{ duration: 0.8 }}
@@ -1143,7 +1139,7 @@ export const HostSession: React.FC = () => {
 
           {/* Third Place */}
           {third && (
-            <motion.div 
+            <motion.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 120, opacity: 1 }}
               transition={{ delay: 0.8, duration: 0.8 }}
@@ -1189,11 +1185,10 @@ export const HostSession: React.FC = () => {
                   <tr key={player.id} className="hover:bg-muted/5 transition">
                     <td className="px-6 py-4 text-foreground">
                       <div className="flex items-center gap-3">
-                        <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${
-                          idx === 0 ? 'bg-yellow-400 text-yellow-950' : 
-                          idx === 1 ? 'bg-zinc-300 text-zinc-800' : 
-                          idx === 2 ? 'bg-amber-600 text-amber-50' : 'bg-muted text-muted-foreground'
-                        }`}>
+                        <span className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-black ${idx === 0 ? 'bg-yellow-400 text-yellow-950' :
+                          idx === 1 ? 'bg-zinc-300 text-zinc-800' :
+                            idx === 2 ? 'bg-amber-600 text-amber-50' : 'bg-muted text-muted-foreground'
+                          }`}>
                           {idx + 1}
                         </span>
                       </div>
@@ -1217,7 +1212,7 @@ export const HostSession: React.FC = () => {
         )}
 
         <button
-          onClick={() => navigate('/teacher/dashboard')}
+          onClick={() => goToDashboard()}
           className="rounded-2xl bg-primary text-primary-foreground font-bold px-8 py-4 shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
         >
           Selesai & Kembali ke Dashboard
@@ -1272,7 +1267,7 @@ export const HostSession: React.FC = () => {
                   'Batal'
                 );
                 if (confirmRes.isConfirmed) {
-                  navigate('/teacher/dashboard');
+                  goToDashboard();
                 }
               }}
               className="text-xs font-bold text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 px-3.5 py-2 rounded-xl transition"
@@ -1292,7 +1287,7 @@ export const HostSession: React.FC = () => {
             <div className="h-20 w-20 rounded-3xl flex items-center justify-center mb-6 shadow-xl bg-rose-500/10 text-rose-500 border border-rose-500/20 shadow-rose-500/5">
               <ShieldAlert className="h-10 w-10 animate-bounce" />
             </div>
-            
+
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-3 tracking-wide uppercase bg-muted text-muted-foreground border border-border">
               HTTP 403
             </div>
@@ -1307,7 +1302,7 @@ export const HostSession: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
               <button
                 type="button"
-                onClick={() => navigate('/teacher/dashboard')}
+                onClick={() => goToDashboard()}
                 className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
               >
                 Kembali ke Dashboard
@@ -1319,7 +1314,7 @@ export const HostSession: React.FC = () => {
             <div className="h-20 w-20 rounded-3xl flex items-center justify-center mb-6 shadow-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 shadow-amber-500/5">
               <FileQuestion className="h-10 w-10 animate-pulse" />
             </div>
-            
+
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-3 tracking-wide uppercase bg-muted text-muted-foreground border border-border">
               HTTP 404
             </div>
@@ -1334,7 +1329,7 @@ export const HostSession: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
               <button
                 type="button"
-                onClick={() => navigate('/teacher/dashboard')}
+                onClick={() => goToDashboard()}
                 className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
               >
                 Kembali ke Dashboard
@@ -1346,7 +1341,7 @@ export const HostSession: React.FC = () => {
             <div className="h-20 w-20 rounded-3xl flex items-center justify-center mb-6 shadow-xl bg-destructive/10 text-destructive border border-destructive/20 shadow-destructive/5">
               <AlertTriangle className="h-10 w-10 animate-pulse" />
             </div>
-            
+
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-3 tracking-wide uppercase bg-muted text-muted-foreground border border-border">
               HTTP {errorInfo?.statusCode || 500}
             </div>
@@ -1361,7 +1356,7 @@ export const HostSession: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3 w-full max-w-xs">
               <button
                 type="button"
-                onClick={() => navigate('/teacher/dashboard')}
+                onClick={() => goToDashboard()}
                 className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
               >
                 Kembali ke Dashboard
@@ -1420,9 +1415,8 @@ export const HostSession: React.FC = () => {
               </div>
               <div className="flex justify-between">
                 <span>Sess Status:</span>
-                <span className={`font-bold ${
-                  activeSession?.status === 'active' ? 'text-green-500' : 'text-amber-500'
-                }`}>
+                <span className={`font-bold ${activeSession?.status === 'active' ? 'text-green-500' : 'text-amber-500'
+                  }`}>
                   {activeSession?.status || 'null'}
                 </span>
               </div>
@@ -1478,7 +1472,7 @@ export const HostSession: React.FC = () => {
             </button>
 
             {/* Image Container */}
-            <div 
+            <div
               className="relative w-full h-full max-w-4xl max-h-[80vh] flex items-center justify-center p-4 overflow-hidden"
               onClick={(e) => e.stopPropagation()}
               onWheel={(e) => {
@@ -1507,7 +1501,7 @@ export const HostSession: React.FC = () => {
             </div>
 
             {/* Zoom Control Bar */}
-            <div 
+            <div
               className="absolute bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-4 bg-zinc-900/95 text-white border border-zinc-800 backdrop-blur-md rounded-2xl px-5 py-3 shadow-2xl z-50"
               onClick={(e) => e.stopPropagation()}
             >

@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/features/auth/stores/auth-store';
 import { ProfileService } from '@/features/profile/services/profile.service';
 import { UploadService } from '@/shared/services/upload.service';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { getSafeMediaUrl } from '@/shared/utils/media';
+import { AppShell, type AppNavItem } from '@/shared/components/app-shell';
 import { showSuccess, showError } from '@/shared/utils/swal';
 import { 
-  ArrowLeft, 
+  LayoutDashboard,
   User, 
   Mail, 
   AtSign, 
@@ -28,7 +28,7 @@ import { motion } from 'framer-motion';
 
 export const StudentProfile: React.FC = () => {
   const navigate = useNavigate();
-  const { profile, setProfile, isMock } = useAuthStore();
+  const { profile, setProfile, signOut, isMock } = useAuthStore();
 
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [username, setUsername] = useState(profile?.username || '');
@@ -267,24 +267,44 @@ export const StudentProfile: React.FC = () => {
     }
   };
 
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
+  const studentNavItems: AppNavItem[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="h-4.5 w-4.5" />,
+      active: false,
+      onClick: () => navigate('/student/dashboard'),
+      testId: 'tab-student-dashboard',
+    },
+    {
+      id: 'profile',
+      label: 'Profil Saya',
+      icon: <User className="h-4.5 w-4.5" />,
+      active: true,
+      onClick: () => navigate('/student/profile'),
+      testId: 'tab-student-profile',
+    },
+  ];
+
   return (
-    <div className="min-h-dvh bg-mesh px-4 py-5 sm:p-6 md:p-8">
+    <AppShell
+      roleLabel="Siswa"
+      roleFullLabel="Siswa"
+      pageTitle="Profil Saya"
+      navItems={studentNavItems}
+      onLogout={handleLogout}
+      brandLogoTestId="student-brand-logo"
+      brandNameTestId="student-brand-name"
+      isMock={isMock}
+      userName={profile?.full_name || 'Siswa SINESA'}
+      userAvatarUrl={effectiveAvatar}
+    >
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Top Navbar */}
-        <div className="flex items-center justify-between pb-4 border-b border-border/50">
-          <button
-            onClick={() => navigate('/student/dashboard')}
-            className="flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 px-3.5 py-2 text-sm font-semibold text-foreground hover:bg-card hover:border-border transition active:scale-95 shadow-sm"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Kembali ke Dashboard</span>
-          </button>
-
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-          </div>
-        </div>
-
         {/* Profile Card Header */}
         <motion.div
           initial={{ opacity: 0, y: 15 }}
@@ -556,6 +576,6 @@ export const StudentProfile: React.FC = () => {
           </form>
         </motion.div>
       </div>
-    </div>
+    </AppShell>
   );
 };

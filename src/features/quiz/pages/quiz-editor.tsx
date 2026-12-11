@@ -15,7 +15,9 @@ import {
   ShieldAlert, FileQuestion, AlertTriangle
 } from 'lucide-react';
 import { LatexRenderer, hasLatex } from '@/shared/components/latex-renderer';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
+import { AppShell } from '@/shared/components/app-shell';
+import { buildModuleNavItems } from '@/shared/utils/module-nav';
+import { useNavigation } from '@/shared/hooks/useNavigation';
 import { showError } from '@/shared/utils/swal';
 import { mediaStorageService } from '@/shared/services/media-storage';
 import { LazyImage } from '@/shared/components/lazy-image';
@@ -104,8 +106,9 @@ const ToggleSwitch = ({ label, description, name, register, disabled = false }: 
 
 export const QuizEditor: React.FC = () => {
   const navigate = useNavigate();
+  const { goToDashboard } = useNavigation();
   const [searchParams] = useSearchParams();
-  const { isMock, profile } = useAuthStore();
+  const { isMock, profile, signOut } = useAuthStore();
   const quizId = searchParams.get('id');
   const isNew = searchParams.get('new') === 'true';
 
@@ -881,7 +884,7 @@ export const QuizEditor: React.FC = () => {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
-              onClick={() => navigate('/teacher/dashboard')}
+              onClick={() => goToDashboard()}
               className="flex-1 rounded-2xl border border-border bg-background hover:bg-muted text-foreground py-3.5 font-bold text-sm transition"
             >
               Kembali ke Dashboard
@@ -905,38 +908,53 @@ export const QuizEditor: React.FC = () => {
     );
   }
 
+  const navRole = profile?.role || 'teacher';
+  const editorNavItems = buildModuleNavItems({
+    role: navRole,
+    activeId: navRole === 'admin' ? 'quizzes' : isNew ? 'create-quiz' : 'quizzes',
+    navigate,
+    isMock,
+  });
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
   return (
-    <div className="min-h-dvh px-4 py-5 sm:p-6 bg-mesh">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header toolbar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap border-b pb-4">
-          <div className="flex items-center gap-3 min-w-0">
+    <>
+      <AppShell
+        roleLabel={navRole === 'admin' ? 'Admin' : 'Guru'}
+        roleFullLabel={navRole === 'admin' ? 'Administrator' : 'Guru'}
+        pageTitle={isNew ? 'Buat Kuis Baru' : 'Edit Kuis'}
+        navItems={editorNavItems}
+        onLogout={handleLogout}
+        isMock={isMock}
+        userName={profile?.full_name || 'Guru SINESA'}
+        userAvatarUrl={profile?.avatar_url}
+        headerActions={
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => navigate('/teacher/dashboard')}
-              className="p-2.5 rounded-xl border hover:bg-muted text-foreground transition shrink-0"
+              type="button"
+              onClick={() => goToDashboard()}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-border bg-background hover:bg-muted text-foreground px-3 py-2 text-xs font-bold transition cursor-pointer"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Kembali
             </button>
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-black text-foreground truncate">
-                {isNew ? 'Buat Kuis Baru' : 'Edit Kuis'}
-              </h1>
-              <p className="text-xs text-muted-foreground">Konstruksi soal, media pendukung, dan kunci jawaban</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <ThemeToggle />
             <button
               type="button"
               onClick={handleSubmit(onSubmit, onInvalid)}
               disabled={loading}
-              className="flex items-center gap-2 rounded-2xl bg-primary text-primary-foreground px-4 sm:px-5 py-2.5 sm:py-3 font-bold text-sm shadow hover:bg-primary/95 disabled:opacity-50 transition"
+              className="flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-4 py-2 min-h-[38px] font-bold text-xs sm:text-sm shadow hover:bg-primary/95 disabled:opacity-50 transition cursor-pointer"
             >
               <Save className="h-4 w-4" />
               Simpan Kuis
             </button>
           </div>
-        </div>
+        }
+      >
+        <div className="max-w-7xl mx-auto space-y-6">
 
         {/* Message banner */}
         {message && (
@@ -1990,7 +2008,8 @@ export const QuizEditor: React.FC = () => {
           </div>
 
         </form>
-      </div>
+        </div>
+      </AppShell>
 
       {showSuccessModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
@@ -2007,7 +2026,7 @@ export const QuizEditor: React.FC = () => {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => navigate('/teacher/dashboard')}
+                onClick={() => goToDashboard()}
                 className="flex-1 rounded-2xl border border-border bg-background hover:bg-muted text-foreground py-3.5 font-bold text-sm transition"
               >
                 Kembali ke Dashboard
@@ -2024,6 +2043,6 @@ export const QuizEditor: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

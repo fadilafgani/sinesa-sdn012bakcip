@@ -53,7 +53,7 @@ export const PlaySession: React.FC = () => {
     }
   }, [pin, name]);
 
-  const { navigate } = useNavigation();
+  const { navigate, goToDashboard } = useNavigation();
   const {
     session,
     quiz,
@@ -613,7 +613,7 @@ export const PlaySession: React.FC = () => {
       if (!confirmRes.isConfirmed) return;
     }
     leaveSession();
-    navigate(profile ? '/student/dashboard' : '/login');
+    if (profile) { goToDashboard(); } else { navigate('/login'); }
   };
 
   const studentRealName = profile?.full_name?.trim() || '';
@@ -793,7 +793,7 @@ export const PlaySession: React.FC = () => {
           <button
             onClick={() => {
               leaveSession();
-              navigate(profile ? '/student/dashboard' : '/login');
+              if (profile) { goToDashboard(); } else { navigate('/login'); }
             }}
             className="w-full py-3 bg-foreground text-background font-black rounded-xl text-xs hover:opacity-90 active:scale-95 transition-all shadow-md"
           >

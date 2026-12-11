@@ -15,7 +15,9 @@ import {
   Users, BarChart3, Calculator, CheckCircle2, HelpCircle, Layers, Calendar,
   ShieldAlert, FileQuestion, AlertTriangle, Eye, Search, X, Clock
 } from 'lucide-react';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
+import { AppShell } from '@/shared/components/app-shell';
+import { buildModuleNavItems } from '@/shared/utils/module-nav';
+import { useNavigation } from '@/shared/hooks/useNavigation';
 
 export type AnalyticsState = 'loading' | 'success' | 'empty' | 'access_denied' | 'not_found' | 'unauthorized' | 'error';
 
@@ -182,10 +184,16 @@ interface QuestionDistribution {
 
 export const Analytics: React.FC = () => {
   const navigate = useNavigate();
+  const { goToDashboard } = useNavigation();
   const [searchParams, setSearchParams] = useSearchParams();
   const quizIdParam = searchParams.get('id');
   const sessionIdParam = searchParams.get('session_id') || searchParams.get('sessionId');
-  const { isMock, profile } = useAuthStore();
+  const { isMock, profile, signOut } = useAuthStore();
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
 
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [quizSessions, setQuizSessions] = useState<QuizSession[]>([]);
@@ -942,7 +950,7 @@ export const Analytics: React.FC = () => {
             <button
               data-testid="btn-back-dashboard"
               type="button"
-              onClick={() => navigate('/teacher/dashboard')}
+              onClick={() => goToDashboard()}
               className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
             >
               Kembali ke Dashboard
@@ -979,7 +987,7 @@ export const Analytics: React.FC = () => {
             <button
               data-testid="btn-back-dashboard"
               type="button"
-              onClick={() => navigate('/teacher/dashboard')}
+              onClick={() => goToDashboard()}
               className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
             >
               Kembali ke Dashboard
@@ -1016,7 +1024,7 @@ export const Analytics: React.FC = () => {
             <button
               data-testid="btn-back-dashboard"
               type="button"
-              onClick={() => navigate('/teacher/dashboard')}
+              onClick={() => goToDashboard()}
               className="w-full py-3.5 px-5 rounded-2xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition shadow-lg shadow-primary/20 cursor-pointer"
             >
               Kembali ke Dashboard
@@ -1027,69 +1035,83 @@ export const Analytics: React.FC = () => {
     );
   }
 
+  const navRole = profile?.role || 'teacher';
+  const analyticsNavItems = buildModuleNavItems({
+    role: navRole,
+    activeId: 'quizzes',
+    navigate,
+    isMock,
+  });
+
+  const exportButtons = (
+    <div className="flex flex-wrap gap-2">
+      <button
+        type="button"
+        data-testid="btn-export-xlsx"
+        disabled={exportingExcel || analyticsState !== 'success'}
+        onClick={handleExportExcel}
+        className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[38px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        title="Ekspor Dokumen Excel Multi-Sheet (.xlsx)"
+      >
+        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+        <span className="hidden sm:inline">{exportingExcel ? 'Mengunduh...' : 'Excel (.xlsx)'}</span>
+        <span className="sm:hidden">.xlsx</span>
+      </button>
+      <button
+        type="button"
+        data-testid="btn-export-csv"
+        disabled={analyticsState !== 'success'}
+        onClick={handleExportCSV}
+        className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[38px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        title="Ekspor Spreadsheet Lengkap (CSV)"
+      >
+        <FileSpreadsheet className="h-4 w-4 text-green-600" />
+        CSV
+      </button>
+      <button
+        type="button"
+        data-testid="btn-export-pdf"
+        disabled={analyticsState !== 'success'}
+        onClick={handleExportPDF}
+        className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[38px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        title="Ekspor Berkas Cetak (PDF)"
+      >
+        <FileText className="h-4 w-4 text-red-500" />
+        <span className="hidden sm:inline">Laporan (PDF)</span>
+        <span className="sm:hidden">PDF</span>
+      </button>
+    </div>
+  );
+
   return (
-    <div className="min-h-dvh px-4 py-5 sm:p-6 lg:p-8 bg-mesh">
-      <div className="max-w-6xl mx-auto space-y-6">
-
-        {/* Navigation header */}
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b pb-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => navigate('/teacher/dashboard')}
-              className="p-2.5 rounded-xl border hover:bg-muted text-foreground transition cursor-pointer shrink-0"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-black text-foreground truncate">Analisis Kuis</h1>
-              <p className="text-xs text-muted-foreground">Laporan ringkas akurasi dan kinerja pemahaman murid</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-between md:justify-end">
-            <ThemeToggle />
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                data-testid="btn-export-xlsx"
-                disabled={exportingExcel || analyticsState !== 'success'}
-                onClick={handleExportExcel}
-                className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[40px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Ekspor Dokumen Excel Multi-Sheet (.xlsx)"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                {exportingExcel ? 'Mengunduh...' : 'Excel (.xlsx)'}
-              </button>
-              <button
-                type="button"
-                data-testid="btn-export-csv"
-                disabled={analyticsState !== 'success'}
-                onClick={handleExportCSV}
-                className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[40px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Ekspor Spreadsheet Lengkap (CSV)"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-green-600" />
-                CSV
-              </button>
-              <button
-                type="button"
-                data-testid="btn-export-pdf"
-                disabled={analyticsState !== 'success'}
-                onClick={handleExportPDF}
-                className="flex items-center gap-1.5 rounded-xl bg-background border hover:bg-muted text-foreground px-3.5 py-2 min-h-[40px] text-xs font-bold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Ekspor Berkas Cetak (PDF)"
-              >
-                <FileText className="h-4 w-4 text-red-500" />
-                Laporan (PDF)
-              </button>
-            </div>
-          </div>
-        </div>
-
+    <>
+      <AppShell
+        roleLabel={navRole === 'admin' ? 'Admin' : 'Guru'}
+        roleFullLabel={navRole === 'admin' ? 'Administrator' : 'Guru'}
+        pageTitle="Analisis Kuis"
+        navItems={analyticsNavItems}
+        onLogout={handleLogout}
+        headerActions={exportButtons}
+        isMock={isMock}
+        userName={profile?.full_name || 'Guru SINESA'}
+        userAvatarUrl={profile?.avatar_url}
+      >
+        <div className="max-w-6xl mx-auto space-y-6">
         {quiz && (
           <div className="glass-panel p-4 sm:p-6 rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-foreground">{quiz.title}</h2>
-              <p className="text-sm text-muted-foreground">{quiz.description || 'Tidak ada deskripsi.'}</p>
+            <div className="flex items-start gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => goToDashboard()}
+                className="p-2 rounded-xl border hover:bg-muted text-foreground transition cursor-pointer shrink-0 mt-0.5"
+                title="Kembali ke Dashboard"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-foreground">{quiz.title}</h2>
+                <p className="text-sm text-muted-foreground">{quiz.description || 'Tidak ada deskripsi.'}</p>
+              </div>
             </div>
 
             {/* Session Selector */}
@@ -1129,7 +1151,7 @@ export const Analytics: React.FC = () => {
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => navigate('/teacher/dashboard')}
+                onClick={() => goToDashboard()}
                 className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs hover:opacity-90 transition cursor-pointer"
               >
                 Kembali ke Dashboard
@@ -1472,7 +1494,8 @@ export const Analytics: React.FC = () => {
           </>
         )}
 
-      </div>
+        </div>
+      </AppShell>
 
       {/* Modal Detail Jawaban Siswa */}
       {selectedStudent && (
@@ -1631,6 +1654,6 @@ export const Analytics: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };

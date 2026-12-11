@@ -21,11 +21,24 @@ const PlaySession = lazy(() => import('@/features/session/pages/play-session').t
 const ProfileRedirect = () => {
   const profile = useAuthStore(state => state.profile);
   if (profile?.role === 'admin') {
-    return <Navigate to="/admin" replace />;
+    return <Navigate to="/admin/dashboard" replace />;
   } else if (profile?.role === 'teacher') {
     return <Navigate to="/teacher/dashboard" replace />;
   }
   return <Navigate to="/student/profile" replace />;
+};
+
+// ponytail: Route redirector resolving / and * cleanly to active role dashboard or /login
+const RootRedirect = () => {
+  const profile = useAuthStore(state => state.profile);
+  if (profile?.role === 'admin') {
+    return <Navigate to="/admin/dashboard" replace />;
+  } else if (profile?.role === 'teacher') {
+    return <Navigate to="/teacher/dashboard" replace />;
+  } else if (profile?.role === 'student') {
+    return <Navigate to="/student/dashboard" replace />;
+  }
+  return <Navigate to="/login" replace />;
 };
 
 // ponytail: Route redirector preserving search parameters when accessing /play alias
@@ -78,7 +91,7 @@ function App() {
         }
       };
 
-      (window as any).__SINESA_PERF_METRICS__ = metrics;
+      (window as unknown as Record<string, unknown>).__SINESA_PERF_METRICS__ = metrics;
       console.log('[PERF] First Load Timing Report:', metrics);
     }
   }, [loading]);
@@ -104,21 +117,63 @@ function App() {
             <Route path="/login" element={<Login />} />
 
             {/* Admin Protected Routes */}
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
             <Route
-              path="/admin"
+              path="/admin/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['admin']}>
-                  <AdminDashboard />
+                  <AdminDashboard initialTab="dashboard" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminDashboard initialTab="users" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/quizzes"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminDashboard initialTab="quizzes" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/logs"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminDashboard initialTab="logs" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/settings"
+              element={
+                <ProtectedRoute allowedRoles={['admin']}>
+                  <AdminDashboard initialTab="settings" />
                 </ProtectedRoute>
               }
             />
 
             {/* Teacher Protected Routes */}
+            <Route path="/teacher" element={<Navigate to="/teacher/dashboard" replace />} />
             <Route
               path="/teacher/dashboard"
               element={
                 <ProtectedRoute allowedRoles={['teacher', 'admin']}>
-                  <TeacherDashboard />
+                  <TeacherDashboard initialTab="quizzes" />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/teacher/history"
+              element={
+                <ProtectedRoute allowedRoles={['teacher', 'admin']}>
+                  <TeacherDashboard initialTab="history" />
                 </ProtectedRoute>
               }
             />
@@ -148,6 +203,7 @@ function App() {
             />
 
             {/* Student Protected Routes */}
+            <Route path="/student" element={<Navigate to="/student/dashboard" replace />} />
             <Route
               path="/student/dashboard"
               element={
@@ -197,8 +253,9 @@ function App() {
               }
             />
 
-            {/* Fallbacks */}
-            <Route path="*" element={<Navigate to="/login" replace />} />
+            {/* Root & Fallbacks */}
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="*" element={<RootRedirect />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

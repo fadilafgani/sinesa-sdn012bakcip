@@ -9,7 +9,7 @@ export const useNavigation = () => {
     if (profile?.role === 'teacher') {
       navigate('/teacher/dashboard');
     } else if (profile?.role === 'admin') {
-      navigate('/admin');
+      navigate('/admin/dashboard');
     } else {
       navigate('/student/dashboard');
     }

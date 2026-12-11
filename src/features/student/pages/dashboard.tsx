@@ -6,12 +6,11 @@ import { usePlayStore } from '@/features/session/stores/play-store';
 import { QuestionService } from '@/features/question/services/question.service';
 import { AnswerService } from '@/features/answer/services/answer.service';
 import { ParticipantService } from '@/features/participant/services/participant.service';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { getSafeMediaUrl } from '@/shared/utils/media';
-import { useSettingsStore } from '@/features/settings';
+import { AppShell, type AppNavItem } from '@/shared/components/app-shell';
 import { 
-  LogOut, 
   ArrowRight, 
+  LayoutDashboard,
   PlayCircle, 
   Trophy, 
   BookOpen, 
@@ -32,7 +31,6 @@ import { LazyImage } from '@/shared/components/lazy-image';
 
 export const StudentDashboard: React.FC = () => {
   const { profile, signOut, isMock } = useAuthStore(useShallow(state => ({ profile: state.profile, signOut: state.signOut, isMock: state.isMock })));
-  const settings = useSettingsStore(s => s.settings);
   const { joinSession, error: joinError, loading: joining } = usePlayStore(useShallow(state => ({ joinSession: state.joinSession, error: state.error, loading: state.loading })));
   const navigate = useNavigate();
   const location = useLocation();
@@ -321,77 +319,40 @@ export const StudentDashboard: React.FC = () => {
     navigate('/login');
   };
 
+  const studentNavItems: AppNavItem[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: <LayoutDashboard className="h-4.5 w-4.5" />,
+      active: true,
+      onClick: () => navigate('/student/dashboard'),
+      testId: 'tab-student-dashboard',
+    },
+    {
+      id: 'profile',
+      label: 'Profil Saya',
+      icon: <User className="h-4.5 w-4.5" />,
+      active: false,
+      onClick: () => navigate('/student/profile'),
+      testId: 'tab-student-profile',
+    },
+  ];
+
   return (
-    <div className="min-h-dvh px-4 py-5 sm:p-6 lg:p-8 bg-mesh">
-      <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
-        
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between gap-3 flex-wrap border-b pb-4 sm:pb-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <img 
-              data-testid="student-brand-logo"
-              src={settings.app_logo || '/logo-sdn012.png'} 
-              alt={`Logo ${settings.school_name || 'Sekolah'}`}
-              className="h-10 w-10 object-contain rounded-2xl bg-white p-1 shadow shadow-primary/10 border shrink-0"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/logo-sdn012.png';
-              }}
-            />
-            <div className="min-w-0">
-              <h1 data-testid="student-brand-name" className="text-lg sm:text-xl font-bold text-foreground truncate">
-                {settings.app_name || 'SINESA'} Siswa
-              </h1>
-              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider truncate">
-                {settings.school_name ? `Portal Evaluasi • ${settings.school_name}` : 'Portal Evaluasi Belajar'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Clickable Student Name with avatar */}
-            <button
-              type="button"
-              onClick={() => navigate('/student/profile')}
-              className="group flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground hover:bg-card/70 transition active:scale-95 text-left border border-transparent hover:border-border/50"
-              title="Lihat & Edit Profil Siswa"
-            >
-              <div className="h-7 w-7 rounded-lg overflow-hidden border border-primary/30 bg-primary/10 shrink-0">
-                <img
-                  src={
-                    getSafeMediaUrl(profile?.avatar_url) ||
-                    `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(profile?.full_name || 'student')}`
-                  }
-                  alt={profile?.full_name || 'Avatar'}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-              <span className="hidden md:inline">
-                Halo, <span className="text-foreground group-hover:text-primary transition underline decoration-dashed underline-offset-4">{profile?.full_name}</span>
-              </span>
-            </button>
-
-            {/* Dedicated Profile Button in navbar */}
-            <button
-              type="button"
-              onClick={() => navigate('/student/profile')}
-              className="flex items-center gap-1.5 rounded-xl bg-primary/10 text-primary border border-primary/20 px-3 py-2 text-sm font-semibold transition hover:bg-primary hover:text-primary-foreground shadow-sm active:scale-95"
-              title="Buka Menu Profil"
-            >
-              <User className="h-4 w-4" />
-              <span className="hidden sm:inline">Profil</span>
-            </button>
-
-            <ThemeToggle />
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 rounded-xl bg-destructive/10 text-destructive border border-destructive/20 px-3.5 py-2 text-sm font-semibold transition hover:bg-destructive hover:text-white active:scale-95"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Keluar</span>
-            </button>
-          </div>
-        </div>
-
+    <>
+      <AppShell
+        roleLabel="Siswa"
+        roleFullLabel="Siswa"
+        pageTitle="Dashboard"
+        navItems={studentNavItems}
+        onLogout={handleLogout}
+        brandLogoTestId="student-brand-logo"
+        brandNameTestId="student-brand-name"
+        isMock={isMock}
+        userName={profile?.full_name || 'Siswa SINESA'}
+        userAvatarUrl={profile?.avatar_url}
+      >
+        <div className="max-w-4xl mx-auto space-y-6 sm:space-y-8">
         {/* PIN Entry Form */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           
@@ -566,7 +527,11 @@ export const StudentDashboard: React.FC = () => {
 
         </div>
 
-      </div>
+          <p className="mt-8 text-center text-xs text-muted-foreground font-semibold">
+            Untuk SDN 012 Babakan Ciparay dari Telkom University
+          </p>
+        </div>
+      </AppShell>
 
       {/* Quiz Detail Modal */}
       <AnimatePresence>
@@ -948,10 +913,6 @@ export const StudentDashboard: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
-
-      <p className="mt-12 text-center text-xs text-muted-foreground font-semibold">
-        Untuk SDN 012 Babakan Ciparay dari Telkom University
-      </p>
-    </div>
+    </>
   );
 };

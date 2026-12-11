@@ -5,29 +5,23 @@ import { AdminService, type PasswordResetRequest, type ApprovedResetCodeResponse
 import { QuizService } from '@/features/quiz/services/quiz.service';
 import { SessionService } from '@/features/session/services/session.service';
 import type { Profile, UserRole, Quiz, QuizSession, ActivityLog, UserSession, Notification } from '@/types';
-import { 
-  LayoutDashboard, 
-  Users, 
-  BookOpen, 
-  FileText, 
-  Settings, 
-  LogOut, 
-  Search, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  Key, 
-  Download, 
-  Activity, 
-  X, 
-  AlertTriangle, 
+import {
+  Users,
+  Search,
+  Plus,
+  Edit,
+  Trash2,
+  Key,
+  Download,
+  Activity,
+  X,
+  AlertTriangle,
   Globe,
   Eye,
   EyeOff,
   ChevronLeft,
   ChevronRight,
   UploadCloud,
-  Menu,
   RefreshCw,
   ShieldAlert,
   CheckCircle2,
@@ -35,8 +29,9 @@ import {
   FileSpreadsheet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ThemeToggle } from '@/shared/components/theme-toggle';
 import { showConfirm, showError, showSuccess } from '@/shared/utils/swal';
+import { AppShell } from '@/shared/components/app-shell';
+import { buildModuleNavItems } from '@/shared/utils/module-nav';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from 'recharts';
 import { LazyImage } from '@/shared/components/lazy-image';
 import { mediaStorageService } from '@/shared/services/media-storage';
@@ -44,25 +39,14 @@ import { useAdminStore } from '@/features/admin/stores/admin-store';
 import { useSettingsStore } from '@/features/settings';
 import { UserImportModal } from '@/features/admin/components/user-import-modal';
 
-export const AdminDashboard: React.FC = () => {
+export interface AdminDashboardProps {
+  initialTab?: 'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings';
+}
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ initialTab = 'dashboard' }) => {
   const { signOut, isMock, profile: adminProfile } = useAuthStore();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings'>('dashboard');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-
-  const handleSelectTab = (tab: 'dashboard' | 'users' | 'quizzes' | 'logs' | 'settings') => {
-    setActiveTab(tab);
-    setIsMobileSidebarOpen(false);
-  };
-
-  const handleToggleSidebar = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setIsMobileSidebarOpen((prev) => !prev);
-    } else {
-      setIsSidebarCollapsed((prev) => !prev);
-    }
-  };
+  const activeTab = initialTab;
 
   // Zustand Admin Store selectors (RT-04, RT-06, RT-07)
   const stats = useAdminStore((s) => s.stats);
@@ -91,7 +75,7 @@ export const AdminDashboard: React.FC = () => {
   const [showAddUserModal, setShowAddUserModal] = useState(false);
   const [showEditUserModal, setShowEditUserModal] = useState(false);
   const [showResetPasswordModal, setShowResetPasswordModal] = useState(false);
-  
+
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null);
   const [userForm, setUserForm] = useState({
     fullName: '',
@@ -324,7 +308,7 @@ export const AdminDashboard: React.FC = () => {
           try {
             const s = JSON.parse(localStorage.getItem(key)!) as QuizSession;
             activeSessions.push(s);
-          } catch(e){}
+          } catch (e) { }
         }
       }
       const defaultSessions: QuizSession[] = [
@@ -570,7 +554,7 @@ export const AdminDashboard: React.FC = () => {
         if (sessRes.success && sessRes.data) {
           setSessions(sessRes.data);
         }
-      } catch (_) {}
+      } catch (_) { }
     }, 5000);
 
     return () => clearInterval(interval);
@@ -580,7 +564,7 @@ export const AdminDashboard: React.FC = () => {
   const handleLogout = async () => {
     const confirmRes = await showConfirm('Keluar Sistem', 'Apakah Anda yakin ingin keluar dari Panel Admin?', 'Keluar', 'Batal');
     if (!confirmRes.isConfirmed) return;
-    
+
     // Log logout activity
     if (isMock) {
       const newLog = {
@@ -686,7 +670,7 @@ export const AdminDashboard: React.FC = () => {
           return p;
         });
         setProfiles(updated);
-        
+
         // Update mock_profiles storage
         const customProfs = updated.filter(p => p.id.startsWith('mock-custom-')).map(p => ({
           fullName: p.full_name,
@@ -778,7 +762,7 @@ export const AdminDashboard: React.FC = () => {
       }
       setShowAddUserModal(false);
       setShowEditUserModal(false);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', `Gagal menyimpan data online: ${err.message}`);
     }
   };
@@ -818,7 +802,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('DELETE_USER', `Menghapus pengguna online: ${name} (${userId})`);
       showSuccess('Berhasil', 'Pengguna online berhasil dihapus dari database!');
       await useAdminStore.getState().fetchStats(true);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', `Gagal menghapus online: ${err.message}`);
     }
   };
@@ -844,7 +828,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('RESET_PASSWORD', `Mereset password online untuk: ${selectedUser.full_name} (${selectedUser.id})`);
       setShowResetPasswordModal(false);
       setResetPasswordValue('');
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', err.message);
     }
   };
@@ -855,11 +839,11 @@ export const AdminDashboard: React.FC = () => {
       return;
     }
     const newStatus: 'active' | 'inactive' = user.status === 'active' ? 'inactive' : 'active';
-    
+
     if (isMock) {
       const updated = profiles.map(p => p.id === user.id ? { ...p, status: newStatus } : p);
       setProfiles(updated);
-      
+
       const customProfs = updated.filter(p => p.id.startsWith('mock-custom-')).map(p => ({
         fullName: p.full_name,
         email: p.email || (p.username ? p.username + '@sinesa.com' : 'user@sinesa.com'),
@@ -881,7 +865,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('TOGGLE_STATUS', `Mengubah status akun online "${user.full_name}" menjadi: ${newStatus}`);
       showSuccess('Berhasil', `Status akun online diubah menjadi: ${newStatus === 'active' ? 'Aktif' : 'Nonaktif'}`);
       await useAdminStore.getState().fetchStats(true);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', `Gagal mengubah status: ${err.message}`);
     }
   };
@@ -906,7 +890,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('TOGGLE_QUIZ_STATUS', `Mengubah status kuis online "${quiz.title}" menjadi: ${newStatus}`);
       showSuccess('Berhasil', `Kuis online diubah menjadi: ${newStatus === 'active' ? 'Aktif' : 'Nonaktif'}`);
       await useAdminStore.getState().fetchStats(true);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', err.message);
     }
   };
@@ -931,7 +915,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('DELETE_QUIZ', `Menghapus kuis online: ${quiz.title} (${quiz.id})`);
       showSuccess('Berhasil', 'Kuis online berhasil dihapus dari database.');
       await useAdminStore.getState().fetchStats(true);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', err.message);
     }
   };
@@ -944,7 +928,7 @@ export const AdminDashboard: React.FC = () => {
       createLog('SAVE_SETTINGS', 'Menyimpan konfigurasi pengaturan sistem & identitas sekolah.');
       showSuccess('Berhasil', 'Pengaturan sistem & identitas sekolah berhasil disimpan!');
       await useAdminStore.getState().fetchStats(true);
-    } catch(err: any) {
+    } catch (err: any) {
       showError('Gagal', err.message || 'Gagal menyimpan pengaturan');
     }
   };
@@ -974,7 +958,7 @@ export const AdminDashboard: React.FC = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SINESA_Activity_Logs_${new Date().toISOString().slice(0,10)}.csv`);
+    link.setAttribute('download', `SINESA_Activity_Logs_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -995,10 +979,10 @@ export const AdminDashboard: React.FC = () => {
   // Filtered & Paginated Arrays
   const filteredUsers = profiles.filter(p => {
     const q = userSearch.toLowerCase();
-    const matchesSearch = p.full_name.toLowerCase().includes(q) || 
-                          (p.email && p.email.toLowerCase().includes(q)) ||
-                          (p.username && p.username.toLowerCase().includes(q)) ||
-                          (p.class_name && p.class_name.toLowerCase().includes(q));
+    const matchesSearch = p.full_name.toLowerCase().includes(q) ||
+      (p.email && p.email.toLowerCase().includes(q)) ||
+      (p.username && p.username.toLowerCase().includes(q)) ||
+      (p.class_name && p.class_name.toLowerCase().includes(q));
     const matchesRole = userRoleFilter === 'all' || p.role === userRoleFilter;
     return matchesSearch && matchesRole;
   });
@@ -1015,9 +999,9 @@ export const AdminDashboard: React.FC = () => {
   const paginatedQuizzes = filteredQuizzes.slice((quizPage - 1) * quizzesPerPage, quizPage * quizzesPerPage);
 
   const filteredLogs = logs.filter(l => {
-    const matchesSearch = l.action.toLowerCase().includes(logSearch.toLowerCase()) || 
-                          (l.details && l.details.toLowerCase().includes(logSearch.toLowerCase()));
-    
+    const matchesSearch = l.action.toLowerCase().includes(logSearch.toLowerCase()) ||
+      (l.details && l.details.toLowerCase().includes(logSearch.toLowerCase()));
+
     let matchesType = true;
     if (logFilter === 'login') matchesType = l.action === 'LOGIN';
     else if (logFilter === 'logout') matchesType = l.action === 'LOGOUT';
@@ -1061,1354 +1045,1165 @@ export const AdminDashboard: React.FC = () => {
     { name: 'Sesi Selesai', total: sessions.filter(s => s.status === 'completed').length }
   ];
 
+  const adminNavItems = buildModuleNavItems({
+    role: 'admin',
+    activeId: activeTab,
+    navigate,
+    isMock,
+  });
+
+  const adminPageTitle =
+    adminNavItems.find((item) => item.id === activeTab)?.label || 'Dashboard';
+
   return (
-    <div className="flex h-dvh w-full bg-mesh overflow-hidden text-foreground relative">
-      {/* Mobile / PWA Backdrop */}
-      {isMobileSidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs lg:hidden"
-          onClick={() => setIsMobileSidebarOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* 1. SIDEBAR NAVIGATION */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 max-w-[82vw] bg-card/95 backdrop-blur-md border-r border-border flex flex-col justify-between transition-all duration-300 ease-in-out ${
-          isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } lg:static lg:z-auto lg:translate-x-0 lg:bg-card/85 lg:shrink-0 ${
-          isSidebarCollapsed ? 'lg:w-0 lg:overflow-hidden lg:border-none' : 'lg:w-64'
-        }`}
+    <>
+      <AppShell
+        roleLabel="Admin"
+        roleFullLabel="Administrator"
+        pageTitle={adminPageTitle}
+        navItems={adminNavItems}
+        onLogout={handleLogout}
+        brandLogoTestId="admin-brand-logo"
+        brandNameTestId="admin-brand-name"
+        isMock={isMock}
+        userName={adminProfile?.full_name || 'Admin SINESA'}
+        userAvatarUrl={adminProfile?.avatar_url}
+        headerActions={
+          <button
+            type="button"
+            onClick={() => fetchStats(true)}
+            data-testid="btn-refresh-stats"
+            disabled={loadingStats}
+            className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border transition active:scale-95 ${statsError
+              ? 'text-destructive border-destructive/30 bg-destructive/10'
+              : 'text-green-600 dark:text-green-400 border-green-500/20 bg-green-500/10 hover:bg-green-500/20'
+              }`}
+            title="Klik untuk menyinkronkan data statistik"
+          >
+            <RefreshCw className={`h-3 w-3 ${loadingStats ? 'animate-spin' : ''}`} />
+            <span>{loadingStats ? 'Sync...' : statsError ? 'Sync Error' : 'Live Sync'}</span>
+          </button>
+        }
       >
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* Brand Header */}
-          <div className="p-5 sm:p-6 border-b border-border flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="h-10 w-10 rounded-2xl bg-white border border-border/60 flex items-center justify-center p-1 shadow-md shadow-primary/10 shrink-0 overflow-hidden">
-                {settings.app_logo ? (
-                  <img 
-                    data-testid="admin-brand-logo"
-                    src={settings.app_logo} 
-                    alt="Logo Aplikasi"
-                    className="h-8 w-8 object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = '/logo-sdn012.png';
-                    }}
-                  />
-                ) : (
-                  <span className="font-black text-primary text-xl">
-                    {(settings.app_name || 'S').charAt(0)}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <h1 data-testid="admin-brand-name" className="font-extrabold text-base tracking-tight leading-none text-foreground truncate">
-                  {settings.app_name || 'SINESA'} Admin
-                </h1>
-                <span className="text-[9px] text-muted-foreground font-black uppercase tracking-wider block mt-1 truncate max-w-[140px]">
-                  {settings.school_name || 'Control Center'}
-                </span>
-              </div>
+        <AnimatePresence mode="wait">
+          {loading ? (
+            <div className="h-full w-full flex flex-col items-center justify-center space-y-4">
+              <div className="h-12 w-12 animate-spin border-4 border-amber-500 border-t-transparent rounded-full" />
+              <p className="text-sm font-semibold text-muted-foreground">Memuat data panel administrator...</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsMobileSidebarOpen(false)}
-              className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 lg:hidden shrink-0"
-              aria-label="Tutup Menu"
+          ) : (
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.15 }}
+              className="h-full space-y-8"
             >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* Menu Items */}
-          <nav className="p-4 space-y-1 overflow-y-auto flex-1">
-            <button
-              data-testid="tab-dashboard"
-              onClick={() => handleSelectTab('dashboard')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
-                activeTab === 'dashboard'
-                  ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
-            >
-              <LayoutDashboard className="h-4.5 w-4.5 shrink-0" />
-              Dashboard
-            </button>
-            
-            <button
-              data-testid="tab-users"
-              onClick={() => handleSelectTab('users')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
-                activeTab === 'users'
-                  ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
-            >
-              <Users className="h-4.5 w-4.5 shrink-0" />
-              Kelola Pengguna
-            </button>
-
-            <button
-              data-testid="tab-quizzes"
-              onClick={() => handleSelectTab('quizzes')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
-                activeTab === 'quizzes'
-                  ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
-            >
-              <BookOpen className="h-4.5 w-4.5 shrink-0" />
-              Kelola Kuis
-            </button>
-
-            <button
-              data-testid="tab-logs"
-              onClick={() => handleSelectTab('logs')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
-                activeTab === 'logs'
-                  ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
-            >
-              <FileText className="h-4.5 w-4.5 shrink-0" />
-              Log Aktivitas
-            </button>
-
-            <button
-              data-testid="tab-settings"
-              onClick={() => handleSelectTab('settings')}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-semibold transition active:scale-[0.98] ${
-                activeTab === 'settings'
-                  ? 'bg-amber-500 text-yellow-950 shadow-md shadow-amber-500/15'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-              }`}
-            >
-              <Settings className="h-4.5 w-4.5 shrink-0" />
-              Pengaturan Sistem
-            </button>
-          </nav>
-        </div>
-
-        {/* Sidebar Footer Account */}
-        <div className="p-4 border-t border-border bg-muted/20 shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 min-w-0">
-              <LazyImage 
-                src={adminProfile?.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=admin`}
-                alt="Admin Avatar"
-                className="h-9 w-9 rounded-xl border bg-background shrink-0"
-              />
-              <div className="text-left min-w-0">
-                <p className="text-xs font-black text-foreground max-w-[110px] truncate leading-tight">
-                  {adminProfile?.full_name || 'Admin SINESA'}
-                </p>
-                <span className="text-[9px] font-black text-muted-foreground uppercase">
-                  Administrator
-                </span>
-              </div>
-            </div>
-            
-            <button
-              onClick={handleLogout}
-              className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent hover:border-destructive/20 active:scale-95 transition shrink-0"
-              title="Keluar"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* 2. MAIN LAYOUT */}
-      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        {/* Top Navbar */}
-        <header className="min-h-16 border-b border-border bg-card/40 backdrop-blur-md flex items-center justify-between gap-3 flex-wrap px-4 sm:px-6 lg:px-8 py-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              onClick={handleToggleSidebar}
-              className="p-2 -ml-1 sm:-ml-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50 transition active:scale-95 shrink-0"
-              title="Buka / Tutup Menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <h2 className="text-base sm:text-lg font-black text-foreground tracking-tight capitalize truncate">
-              {activeTab === 'dashboard' && 'Dashboard Utama'}
-              {activeTab === 'users' && 'Manajemen Pengguna'}
-              {activeTab === 'quizzes' && 'Manajemen Kuis'}
-              {activeTab === 'logs' && 'Audit Log Sistem'}
-              {activeTab === 'settings' && 'Konfigurasi Sistem'}
-            </h2>
-            {isMock && (
-              <span className="rounded bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 text-[8px] font-bold text-amber-500 uppercase tracking-widest">
-                Demo Mode
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            {/* System sync indicator / manual trigger */}
-            <button
-              type="button"
-              onClick={() => fetchStats(true)}
-              data-testid="btn-refresh-stats"
-              disabled={loadingStats}
-              className={`flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border transition active:scale-95 ${
-                statsError 
-                  ? 'text-destructive border-destructive/30 bg-destructive/10' 
-                  : 'text-green-600 dark:text-green-400 border-green-500/20 bg-green-500/10 hover:bg-green-500/20'
-              }`}
-              title="Klik untuk menyinkronkan data statistik"
-            >
-              <RefreshCw className={`h-3 w-3 ${loadingStats ? 'animate-spin' : ''}`} />
-              <span>{loadingStats ? 'Sync...' : statsError ? 'Sync Error' : 'Live Sync'}</span>
-            </button>
-
-            <ThemeToggle />
-          </div>
-        </header>
-
-        {/* Active Tab Panel Page Body */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <div className="h-full w-full flex flex-col items-center justify-center space-y-4">
-                <div className="h-12 w-12 animate-spin border-4 border-amber-500 border-t-transparent rounded-full" />
-                <p className="text-sm font-semibold text-muted-foreground">Memuat data panel administrator...</p>
-              </div>
-            ) : (
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.15 }}
-                className="h-full space-y-8"
-              >
-                {/* ==================== TAB: DASHBOARD ==================== */}
-                {activeTab === 'dashboard' && (
-                  <div className="space-y-8">
-                    {/* Error Banner if Stats fail */}
-                    {statsError && (
-                      <div data-testid="stats-error-banner" className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <AlertTriangle className="h-4 w-4 shrink-0" />
-                          <span>Gagal menyinkronkan statistik: {statsError}</span>
-                        </div>
-                        <button 
-                          onClick={() => fetchStats(true)} 
-                          className="text-[11px] underline font-bold hover:text-foreground"
-                        >
-                          Coba Lagi
-                        </button>
+              {/* ==================== TAB: DASHBOARD ==================== */}
+              {activeTab === 'dashboard' && (
+                <div className="space-y-8">
+                  {/* Error Banner if Stats fail */}
+                  {statsError && (
+                    <div data-testid="stats-error-banner" className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0" />
+                        <span>Gagal menyinkronkan statistik: {statsError}</span>
                       </div>
-                    )}
+                      <button
+                        onClick={() => fetchStats(true)}
+                        className="text-[11px] underline font-bold hover:text-foreground"
+                      >
+                        Coba Lagi
+                      </button>
+                    </div>
+                  )}
 
-                    {/* Stats Premium Cards Grid */}
-                    <div data-testid="stats-grid" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-4">
-                      {/* 1. Total Pengguna */}
-                      <div data-testid="stat-total-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Pengguna</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-foreground leading-none">{totalUsersCount}</h3>}
-                      </div>
-
-                      {/* 2. Total Guru */}
-                      <div data-testid="stat-total-teachers" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Guru</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-primary leading-none">{totalTeachersCount}</h3>}
-                      </div>
-
-                      {/* 3. Total Murid */}
-                      <div data-testid="stat-total-students" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Murid</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-yellow-500 leading-none">{totalStudentsCount}</h3>}
-                      </div>
-
-                      {/* 4. Total Kuis */}
-                      <div data-testid="stat-total-quizzes" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Kuis</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-green-500 leading-none">{totalQuizzesCount}</h3>}
-                      </div>
-
-                      {/* 5. Sesi Kuis */}
-                      <div data-testid="stat-total-sessions" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Sesi Kuis</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-purple-500 leading-none">{totalSessionsCount}</h3>}
-                      </div>
-
-                      {/* 6. Pengguna Aktif */}
-                      <div data-testid="stat-active-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Pengguna Aktif</span>
-                        {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-rose-500 leading-none">{totalActiveUsers}</h3>}
-                      </div>
-
-                      {/* 7. Jawaban Diproses (AC-01) */}
-                      <div data-testid="stat-processed-answers" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Jawaban Diproses</span>
-                        {loadingStats && !stats ? (
-                          <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" />
-                        ) : statsError && !stats ? (
-                          <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}>
-                            <AlertTriangle className="h-3 w-3 shrink-0" /> Error
-                          </span>
-                        ) : (
-                          <h3 className="text-2xl lg:text-3xl font-black text-cyan-500 leading-none">{totalAnswersProcessed}</h3>
-                        )}
-                      </div>
-
-                      {/* 8. Penyimpanan (AC-02) */}
-                      <div data-testid="stat-storage" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
-                        <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Penyimpanan</span>
-                        {loadingStats && !stats ? (
-                          <div className="h-7 w-20 bg-muted/50 animate-pulse rounded-lg" />
-                        ) : statsError && !stats ? (
-                          <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}>
-                            <AlertTriangle className="h-3 w-3 shrink-0" /> Error
-                          </span>
-                        ) : (
-                          <h3 className="text-xl lg:text-2xl font-black text-emerald-500 leading-none truncate" title={`${totalStorageBytes} Bytes`}>
-                            {totalStorageBytes} Bytes
-                          </h3>
-                        )}
-                      </div>
+                  {/* Stats Premium Cards Grid */}
+                  <div data-testid="stats-grid" className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-4">
+                    {/* 1. Total Pengguna */}
+                    <div data-testid="stat-total-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Pengguna</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-foreground leading-none">{totalUsersCount}</h3>}
                     </div>
 
-                    {/* Chart Visualization Section */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                      {/* User growth chart */}
-                      <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
-                        <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                          <Users className="h-4 w-4 text-primary" /> Distribusi Role Pengguna
-                        </h4>
-                        <div className="h-64">
-                          <ResponsiveContainer width="100%" height="100%">
-                             <BarChart data={userStatsData}>
-                               <XAxis dataKey="name" stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
-                               <YAxis stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
-                               <Tooltip 
-                                 contentStyle={{ background: '#18181b', border: '1px solid #27272a', borderRadius: '12px', fontSize: '12px', color: '#fff' }}
-                                 itemStyle={{ color: '#fff' }}
-                                 labelStyle={{ color: '#fff' }}
-                               />
-                               <Bar dataKey="total" radius={[8, 8, 0, 0]} maxBarSize={50}>
-                                 {userStatsData.map((entry, index) => (
-                                   <Cell key={`cell-${index}`} fill={entry.fill} />
-                                 ))}
-                               </Bar>
-                             </BarChart>
-                           </ResponsiveContainer>
-                         </div>
-                       </div>
-
-                       {/* Quiz activity chart */}
-                       <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
-                         <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                           <Activity className="h-4 w-4 text-yellow-500" /> Statistik Aktivitas Evaluasi
-                         </h4>
-                         <div className="h-64">
-                           <ResponsiveContainer width="100%" height="100%">
-                             <BarChart data={quizActivityData}>
-                               <XAxis dataKey="name" stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
-                               <YAxis stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
-                               <Tooltip 
-                                 contentStyle={{ background: '#18181b', border: '1px solid #27272a', borderRadius: '12px', fontSize: '12px', color: '#fff' }}
-                                 itemStyle={{ color: '#fff' }}
-                                 labelStyle={{ color: '#fff' }}
-                               />
-                               <Bar dataKey="total" fill="#fbbf24" radius={[8, 8, 0, 0]} maxBarSize={45} />
-                             </BarChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </div>
+                    {/* 2. Total Guru */}
+                    <div data-testid="stat-total-teachers" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Guru</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-primary leading-none">{totalTeachersCount}</h3>}
                     </div>
 
-                    {/* Realtime Monitoring & Activity feed */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                      {/* Active Online Users Card */}
-                      <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
-                        <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                          <Globe className="h-4.5 w-4.5 text-blue-500 animate-pulse" /> Sesi Aktif Online ({totalActiveUsers})
-                        </h4>
-                        <div className="divide-y divide-border/50 max-h-72 overflow-y-auto space-y-2">
-                          {sessions.filter(s => s.status !== 'completed').length > 0 ? (
-                            sessions.filter(s => s.status !== 'completed').map(s => {
-                              const q = quizzes.find(quiz => quiz.id === s.quiz_id);
-                              const pCount = s.participant_count ?? 0;
-                              const vCount = s.total_violations ?? 0;
-                              return (
-                                <div key={s.id} className="flex items-center justify-between py-2 text-xs">
-                                  <div className="flex items-center gap-2 text-left">
-                                    <div className="relative">
-                                      <div className="h-8 w-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-black text-amber-500 text-xs">
-                                        Q
-                                      </div>
-                                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-card bg-green-500 animate-pulse" />
-                                    </div>
-                                    <div>
-                                      <span className="font-bold text-foreground block line-clamp-1">{q?.title || 'Kuis Aktif'}</span>
-                                      <span className="text-[10px] text-muted-foreground block">
-                                        PIN: {q?.pin_code || s.pin_code || '------'} • {pCount} Peserta
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <div className="flex items-center gap-1.5">
-                                    {vCount > 0 && (
-                                      <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-red-500/15 text-red-500 border border-red-500/30">
-                                        ⚠️ {vCount}
-                                      </span>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenMonitoringModal(s)}
-                                      className="text-[9px] text-amber-500 hover:text-amber-400 font-bold bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-lg border border-amber-500/20 transition"
-                                    >
-                                      Pantau
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })
-                          ) : userSessions.length > 0 ? (
-                            userSessions.map(us => {
-                              const u = profiles.find(p => p.id === us.user_id);
-                              return (
-                                <div key={us.id} className="flex items-center justify-between py-2 text-xs">
-                                  <div className="flex items-center gap-2 text-left">
-                                    <div className="relative">
-                                      <LazyImage 
-                                        src={u?.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(u?.full_name || 'us')}`}
-                                        alt="Avatar"
-                                        className="h-8 w-8 rounded-lg bg-background"
-                                      />
-                                      <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-card ${us.is_online ? 'bg-green-500 animate-pulse' : 'bg-zinc-500'}`} />
-                                    </div>
-                                    <div>
-                                      <span className="font-bold text-foreground block">{u?.full_name || 'System User'}</span>
-                                      <span className="text-[10px] text-muted-foreground block">{us.user_agent || 'Unknown browser'}</span>
-                                    </div>
-                                  </div>
-                                  <span className="text-[9px] text-muted-foreground font-semibold">
-                                    {us.is_online ? 'Online' : 'Offline'}
-                                  </span>
-                                </div>
-                              );
-                            })
-                          ) : (
-                            <p className="text-xs italic text-muted-foreground py-6 text-center">
-                              Tidak ada sesi atau pengguna aktif saat ini.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Realtime System activity log (live audit feed) */}
-                      <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4 lg:col-span-2">
-                        <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                          <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-                            <Activity className="h-4.5 w-4.5 text-amber-500" /> Log Aktivitas Realtime
-                          </h4>
-                          <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded font-black uppercase">Live Logs</span>
-                        </div>
-                        <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
-                          {logs.slice(0, 5).map(l => {
-                            const u = profiles.find(p => p.id === l.user_id);
-                            return (
-                              <div key={l.id} className="flex flex-col sm:flex-row justify-between text-xs py-2 border-b border-dashed border-border/40 gap-1 text-left">
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold ${
-                                      l.action.includes('CHEAT') ? 'bg-red-500/10 text-red-500' :
-                                      l.action.includes('LOGIN') ? 'bg-blue-500/10 text-blue-500' : 'bg-zinc-800 text-zinc-400'
-                                    }`}>
-                                      {l.action}
-                                    </span>
-                                    <span className="font-bold text-foreground">{u?.full_name || 'System / Guest'}</span>
-                                  </div>
-                                  <p className="text-muted-foreground text-[11px] leading-tight pr-4">{l.details}</p>
-                                </div>
-                                <span className="text-[9px] text-zinc-500 shrink-0 font-mono self-start sm:self-center">
-                                  {new Date(l.created_at).toLocaleTimeString('id-ID')}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
+                    {/* 3. Total Murid */}
+                    <div data-testid="stat-total-students" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Murid</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-yellow-500 leading-none">{totalStudentsCount}</h3>}
                     </div>
 
-                    {/* Alerts / Realtime notification panel */}
-                    {notifications.filter(n => !n.is_read).length > 0 && (
-                      <div className="glass-panel p-6 rounded-3xl border border-red-500/20 bg-red-500/5 space-y-3">
-                        <h4 className="text-xs font-bold text-red-500 uppercase tracking-wider flex items-center gap-2">
-                          <AlertTriangle className="h-4.5 w-4.5" /> Peringatan Keamanan Realtime
-                        </h4>
-                        <div className="space-y-2">
-                          {notifications.filter(n => !n.is_read).map(n => (
-                            <div key={n.id} className="flex items-center justify-between bg-card/60 border border-border p-3.5 rounded-2xl text-xs text-left">
-                              <div>
-                                <span className="font-bold text-foreground block">{n.title}</span>
-                                <span className="text-muted-foreground text-[11px] block mt-0.5">{n.message}</span>
-                              </div>
-                              <button
-                                onClick={() => clearNotification(n.id)}
-                                className="px-2.5 py-1 text-[10px] font-bold rounded-xl hover:bg-accent border transition text-muted-foreground hover:text-foreground shrink-0"
-                              >
-                                Sembunyikan
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* ==================== TAB: KELOLA PENGGUNA ==================== */}
-                {activeTab === 'users' && (
-                  <div className="space-y-6">
-                    {/* Filter, search, and action bar */}
-                    <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
-                      <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
-                        {/* Search */}
-                        <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
-                          <Search className="h-4 w-4 text-muted-foreground" />
-                          <input 
-                            type="text" 
-                            placeholder="Cari nama/email/kelas..." 
-                            value={userSearch}
-                            onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
-                            className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-44"
-                          />
-                        </div>
-                        {/* Role filter */}
-                        <select
-                          value={userRoleFilter}
-                          onChange={(e) => { setUserRoleFilter(e.target.value as any); setUserPage(1); }}
-                          className="glass-panel px-4 py-2.5 rounded-2xl border text-xs text-foreground outline-none bg-card"
-                        >
-                          <option value="all">Semua Peran (Role)</option>
-                          <option value="admin">Admin</option>
-                          <option value="teacher">Guru</option>
-                          <option value="student">Murid</option>
-                        </select>
-                      </div>
-
-                      {/* Action buttons: Reset Requests + Import Excel + Add user */}
-                      <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
-                        {!isMock && (
-                          <button
-                            type="button"
-                            data-testid="btn-password-reset-requests"
-                            onClick={() => {
-                              setLastApprovedCode(null);
-                              void loadPasswordResetRequests();
-                              setShowPasswordResetsModal(true);
-                            }}
-                            className="flex items-center gap-2 rounded-2xl bg-card border border-border hover:bg-muted text-foreground font-bold text-xs px-4 py-3 shadow-sm active:scale-95 transition"
-                          >
-                            <Key className="h-4 w-4 text-primary" />
-                            <span>Permintaan Reset</span>
-                            {passwordResetRequests.filter(r => r.status === 'pending').length > 0 && (
-                              <span
-                                data-testid="badge-pending-resets"
-                                className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white"
-                              >
-                                {passwordResetRequests.filter(r => r.status === 'pending').length}
-                              </span>
-                            )}
-                          </button>
-                        )}
-                        {!isMock && (
-                          <button
-                            type="button"
-                            data-testid="btn-import-excel"
-                            onClick={() => setShowImportUsersModal(true)}
-                            className="flex items-center gap-2 rounded-2xl bg-emerald-600 text-white font-black text-xs px-4 py-3 hover:bg-emerald-700 shadow shadow-emerald-600/15 active:scale-95 transition"
-                          >
-                            <FileSpreadsheet className="h-4.5 w-4.5" />
-                            Import Excel
-                          </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            setSelectedUser(null);
-                            setUserForm({
-                              fullName: '',
-                              email: '',
-                              username: '',
-                              password: '',
-                              role: 'student',
-                              status: 'active',
-                              avatarUrl: ''
-                            });
-                            setShowAddUserModal(true);
-                          }}
-                          className="flex items-center gap-2 rounded-2xl bg-amber-500 text-yellow-950 font-black text-xs px-5 py-3 hover:bg-amber-600 shadow shadow-amber-500/10 active:scale-95 transition"
-                        >
-                          <Plus className="h-4.5 w-4.5" />
-                          Tambah Pengguna
-                        </button>
-                      </div>
+                    {/* 4. Total Kuis */}
+                    <div data-testid="stat-total-quizzes" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Total Kuis</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-green-500 leading-none">{totalQuizzesCount}</h3>}
                     </div>
 
-                    {/* Data Table modern */}
-                    <div className="glass-panel rounded-3xl overflow-hidden border">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
-                              <th className="px-6 py-4">Pengguna</th>
-                              <th className="px-6 py-4">Username & Email</th>
-                              <th className="px-6 py-4">Peran (Role)</th>
-                              <th className="px-6 py-4">Status Akun</th>
-                              <th className="px-6 py-4 text-right">Kelola</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border text-sm">
-                            {paginatedUsers.map((u) => (
-                              <tr key={u.id} className="hover:bg-muted/10 transition">
-                                <td className="px-6 py-4">
-                                  <div className="flex items-center gap-3 text-left">
-                                    <LazyImage 
-                                      src={u.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(u.full_name)}`}
-                                      alt={u.full_name}
-                                      className="h-10 w-10 rounded-full border bg-background"
-                                    />
-                                    <div>
-                                      <span className="font-bold text-foreground block">{u.full_name}</span>
-                                      <span className="text-[10px] text-muted-foreground block">ID: {u.id.slice(0, 8)}...</span>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="px-6 py-4 text-left">
-                                  <span className="font-semibold text-xs text-foreground block">{u.username || '@' + u.full_name.toLowerCase().replace(/\s+/g, '')}</span>
-                                  <span className="text-[11px] text-muted-foreground block">{u.email || (u.username ? u.username + '@sinesa.com' : 'user@sinesa.com')}</span>
-                                </td>
-                                <td className="px-6 py-4 text-left">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${
-                                      u.role === 'admin' ? 'bg-red-500/10 border-red-500/20 text-red-500' :
-                                      u.role === 'teacher' ? 'bg-blue-500/10 border-blue-500/20 text-blue-500' :
-                                      'bg-yellow-500/10 border-yellow-500/20 text-yellow-500'
-                                    }`}>
-                                      {u.role}
-                                    </span>
-                                    {u.class_name && (
-                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
-                                        Kelas {u.class_name}
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="px-6 py-4 text-left">
-                                  <button
-                                    onClick={() => toggleUserStatus(u)}
-                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${
-                                      u.status !== 'inactive' 
-                                        ? 'bg-green-500/10 border-green-500/20 text-green-500 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20' 
-                                        : 'bg-red-500/10 border-red-500/20 text-red-500 hover:bg-green-500/10 hover:text-green-500 hover:border-green-500/20'
-                                    }`}
-                                    title={u.status !== 'inactive' ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
-                                  >
-                                    {u.status !== 'inactive' ? 'Aktif' : 'Nonaktif'}
-                                  </button>
-                                </td>
-                                <td className="px-6 py-4 text-right">
-                                  <div className="flex justify-end gap-1">
-                                    <button
-                                      onClick={() => {
-                                        setSelectedUser(u);
-                                        setUserForm({
-                                          fullName: u.full_name,
-                                          email: u.email || (u.username ? u.username + '@sinesa.com' : ''),
-                                          username: u.username || '',
-                                          password: '',
-                                          role: u.role,
-                                          status: u.status || 'active',
-                                          avatarUrl: u.avatar_url || ''
-                                        });
-                                        setShowEditUserModal(true);
-                                      }}
-                                      className="p-2 rounded-xl text-primary hover:bg-primary/10 border border-transparent transition"
-                                      title="Edit Pengguna"
-                                    >
-                                      <Edit className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        setSelectedUser(u);
-                                        setResetPasswordValue('');
-                                        setShowResetPasswordModal(true);
-                                      }}
-                                      className="p-2 rounded-xl text-yellow-500 hover:bg-yellow-500/10 border border-transparent transition"
-                                      title="Reset Password"
-                                    >
-                                      <Key className="h-4 w-4" />
-                                    </button>
-                                    <button
-                                      onClick={() => handleDeleteUser(u.id, u.full_name)}
-                                      className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent transition"
-                                      title="Hapus Pengguna"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {/* Pagination Controls */}
-                      {totalUserPages > 1 && (
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
-                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-                            Menampilkan <span className="text-foreground">{(userPage - 1) * usersPerPage + 1}</span> - <span className="text-foreground">{Math.min(userPage * usersPerPage, filteredUsers.length)}</span> dari <span className="text-foreground">{filteredUsers.length}</span> pengguna
-                          </span>
-                          
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => setUserPage(prev => Math.max(1, prev - 1))}
-                              disabled={userPage === 1}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            {[...Array(totalUserPages)].map((_, i) => (
-                              <button
-                                key={i}
-                                onClick={() => setUserPage(i + 1)}
-                                className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${
-                                  userPage === i + 1 
-                                    ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15' 
-                                    : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
-                                }`}
-                              >
-                                {i + 1}
-                              </button>
-                            ))}
-                            <button
-                              onClick={() => setUserPage(prev => Math.min(totalUserPages, prev + 1))}
-                              disabled={userPage === totalUserPages}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* ==================== TAB: KELOLA KUIS ==================== */}
-                {activeTab === 'quizzes' && (
-                  <div className="space-y-8">
-                    {/* Search and Header */}
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
-                        <Search className="h-4 w-4 text-muted-foreground" />
-                        <input 
-                          type="text" 
-                          placeholder="Cari kuis / guru..." 
-                          value={quizSearch}
-                          onChange={(e) => { setQuizSearch(e.target.value); setQuizPage(1); }}
-                          className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-40"
-                        />
-                      </div>
+                    {/* 5. Sesi Kuis */}
+                    <div data-testid="stat-total-sessions" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Sesi Kuis</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-purple-500 leading-none">{totalSessionsCount}</h3>}
                     </div>
 
-                    {/* Quizzes Table List */}
-                    <div className="glass-panel rounded-3xl overflow-hidden border">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
-                              <th className="px-6 py-4">Judul Kuis</th>
-                              <th className="px-6 py-4">Guru Pembuat</th>
-                              <th className="px-6 py-4">Kode PIN</th>
-                              <th className="px-6 py-4">Tanggal Dibuat</th>
-                              <th className="px-6 py-4">Status</th>
-                              <th className="px-6 py-4 text-right">Kelola</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border text-sm">
-                            {paginatedQuizzes.map(q => {
-                              const t = profiles.find(p => p.id === q.teacher_id);
-                              return (
-                                <tr key={q.id} className="hover:bg-muted/10 transition">
-                                  <td className="px-6 py-4 text-left">
-                                    <span className="font-bold text-foreground block line-clamp-1">{q.title}</span>
-                                    {(q.subject || q.target_class) && (
-                                      <span className="text-[10px] text-primary font-semibold block truncate max-w-xs">
-                                        {[q.subject, q.target_class].filter(Boolean).join(' • ')}
-                                      </span>
-                                    )}
-                                    <span className="text-[10px] text-muted-foreground block truncate max-w-xs">{q.description || 'Tanpa deskripsi'}</span>
-                                  </td>
-                                  <td className="px-6 py-4 text-left font-semibold text-xs">
-                                    {t?.full_name || 'Guru Terhapus'}
-                                  </td>
-                                  <td className="px-6 py-4 text-left font-mono font-bold text-xs tracking-wider text-primary">
-                                    {q.pin_code}
-                                  </td>
-                                  <td className="px-6 py-4 text-left text-xs text-muted-foreground">
-                                    {new Date(q.created_at).toLocaleDateString('id-ID')}
-                                  </td>
-                                  <td className="px-6 py-4 text-left">
-                                    <button
-                                      onClick={() => toggleQuizStatus(q)}
-                                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${
-                                        q.status !== 'inactive' 
-                                          ? 'bg-green-500/10 border-green-500/20 text-green-500 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20' 
-                                          : 'bg-red-500/10 border-red-500/20 text-red-500 hover:bg-green-500/10 hover:text-green-500 hover:border-green-500/20'
-                                      }`}
-                                      title={q.status !== 'inactive' ? 'Nonaktifkan Kuis' : 'Aktifkan Kuis'}
-                                    >
-                                      {q.status !== 'inactive' ? 'Aktif' : 'Nonaktif'}
-                                    </button>
-                                  </td>
-                                  <td className="px-6 py-4 text-right">
-                                    <button
-                                      onClick={() => handleDeleteQuiz(q)}
-                                      className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent transition"
-                                      title="Hapus Kuis"
-                                    >
-                                      <Trash2 className="h-4 w-4" />
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                    {/* 6. Pengguna Aktif */}
+                    <div data-testid="stat-active-users" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Pengguna Aktif</span>
+                      {loadingStats && !stats ? <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" /> : statsError && !stats ? <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}><AlertTriangle className="h-3 w-3 shrink-0" /> Error</span> : <h3 className="text-2xl lg:text-3xl font-black text-rose-500 leading-none">{totalActiveUsers}</h3>}
+                    </div>
 
-                      {/* Pagination Controls */}
-                      {totalQuizPages > 1 && (
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
-                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-                            Menampilkan <span className="text-foreground">{(quizPage - 1) * quizzesPerPage + 1}</span> - <span className="text-foreground">{Math.min(quizPage * quizzesPerPage, filteredQuizzes.length)}</span> dari <span className="text-foreground">{filteredQuizzes.length}</span> kuis
-                          </span>
-                          
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => setQuizPage(prev => Math.max(1, prev - 1))}
-                              disabled={quizPage === 1}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            {[...Array(totalQuizPages)].map((_, i) => (
-                              <button
-                                key={i}
-                                onClick={() => setQuizPage(i + 1)}
-                                className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${
-                                  quizPage === i + 1 
-                                    ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15' 
-                                    : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
-                                }`}
-                              >
-                                {i + 1}
-                              </button>
-                            ))}
-                            <button
-                              onClick={() => setQuizPage(prev => Math.min(totalQuizPages, prev + 1))}
-                              disabled={quizPage === totalQuizPages}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
+                    {/* 7. Jawaban Diproses (AC-01) */}
+                    <div data-testid="stat-processed-answers" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Jawaban Diproses</span>
+                      {loadingStats && !stats ? (
+                        <div className="h-7 w-14 bg-muted/50 animate-pulse rounded-lg" />
+                      ) : statsError && !stats ? (
+                        <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}>
+                          <AlertTriangle className="h-3 w-3 shrink-0" /> Error
+                        </span>
+                      ) : (
+                        <h3 className="text-2xl lg:text-3xl font-black text-cyan-500 leading-none">{totalAnswersProcessed}</h3>
                       )}
                     </div>
 
-                    {/* Monitoring Sesi Kuis Realtime */}
-                    <div className="space-y-4">
-                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2 border-b border-border/50 pb-2 text-left">
-                        <Activity className="h-4.5 w-4.5 text-amber-500" /> Monitoring Sesi Kuis Aktif ({sessions.filter(s => s.status !== 'completed').length})
-                      </h3>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {sessions.filter(s => s.status !== 'completed').length === 0 ? (
-                          <p className="text-xs italic text-muted-foreground col-span-full border border-dashed rounded-3xl p-8 text-center bg-card/10">
-                            Tidak ada sesi kuis yang sedang berlangsung saat ini.
-                          </p>
-                        ) : (
+                    {/* 8. Penyimpanan (AC-02) */}
+                    <div data-testid="stat-storage" className="glass-panel p-4 rounded-3xl border text-left bg-card/30 flex flex-col justify-between min-h-[110px]">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider">Penyimpanan</span>
+                      {loadingStats && !stats ? (
+                        <div className="h-7 w-20 bg-muted/50 animate-pulse rounded-lg" />
+                      ) : statsError && !stats ? (
+                        <span className="text-xs text-destructive font-bold flex items-center gap-1" title={statsError}>
+                          <AlertTriangle className="h-3 w-3 shrink-0" /> Error
+                        </span>
+                      ) : (
+                        <h3 className="text-xl lg:text-2xl font-black text-emerald-500 leading-none truncate" title={`${totalStorageBytes} Bytes`}>
+                          {totalStorageBytes} Bytes
+                        </h3>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Chart Visualization Section */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* User growth chart */}
+                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
+                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                        <Users className="h-4 w-4 text-primary" /> Distribusi Role Pengguna
+                      </h4>
+                      <div className="h-64">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={userStatsData}>
+                            <XAxis dataKey="name" stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
+                            <YAxis stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
+                            <Tooltip
+                              contentStyle={{ background: '#18181b', border: '1px solid #27272a', borderRadius: '12px', fontSize: '12px', color: '#fff' }}
+                              itemStyle={{ color: '#fff' }}
+                              labelStyle={{ color: '#fff' }}
+                            />
+                            <Bar dataKey="total" radius={[8, 8, 0, 0]} maxBarSize={50}>
+                              {userStatsData.map((entry, index) => (
+                                <Cell key={`cell-${index}`} fill={entry.fill} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* Quiz activity chart */}
+                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
+                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                        <Activity className="h-4 w-4 text-yellow-500" /> Statistik Aktivitas Evaluasi
+                      </h4>
+                      <div className="h-64">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={quizActivityData}>
+                            <XAxis dataKey="name" stroke="#888888" fontSize={10} tickLine={false} axisLine={false} />
+                            <YAxis stroke="#888888" fontSize={11} tickLine={false} axisLine={false} />
+                            <Tooltip
+                              contentStyle={{ background: '#18181b', border: '1px solid #27272a', borderRadius: '12px', fontSize: '12px', color: '#fff' }}
+                              itemStyle={{ color: '#fff' }}
+                              labelStyle={{ color: '#fff' }}
+                            />
+                            <Bar dataKey="total" fill="#fbbf24" radius={[8, 8, 0, 0]} maxBarSize={45} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Realtime Monitoring & Activity feed */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    {/* Active Online Users Card */}
+                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4">
+                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                        <Globe className="h-4.5 w-4.5 text-blue-500 animate-pulse" /> Sesi Aktif Online ({totalActiveUsers})
+                      </h4>
+                      <div className="divide-y divide-border/50 max-h-72 overflow-y-auto space-y-2">
+                        {sessions.filter(s => s.status !== 'completed').length > 0 ? (
                           sessions.filter(s => s.status !== 'completed').map(s => {
                             const q = quizzes.find(quiz => quiz.id === s.quiz_id);
-                            const host = profiles.find(p => p.id === s.host_id);
-                            const partCount = s.participant_count ?? 0;
-                            const violCount = s.total_violations ?? 0;
-
+                            const pCount = s.participant_count ?? 0;
+                            const vCount = s.total_violations ?? 0;
                             return (
-                              <div 
-                                key={s.id} 
-                                data-testid={`session-card-${s.id}`} 
-                                className="glass-panel p-5 rounded-3xl border bg-card/25 text-left flex flex-col justify-between space-y-4 shadow hover:border-amber-500/20 transition"
-                              >
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <span 
-                                      data-testid={`session-status-${s.id}`}
-                                      className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${
-                                        s.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'
-                                      }`}
-                                    >
-                                      {s.status === 'active' ? '🔴 Sesi Aktif' : '🔵 Menunggu di Lobby'}
-                                    </span>
-                                    <span className="font-mono text-xs font-bold text-muted-foreground">
-                                      PIN: {q?.pin_code || s.pin_code || '------'}
-                                    </span>
-                                  </div>
-                                  
-                                  <h4 className="font-extrabold text-sm text-foreground line-clamp-1">{q?.title || 'Kuis Tanpa Judul'}</h4>
-                                  <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                                    <span className="font-semibold">Host: {host?.full_name || 'Host'}</span>
-                                    <span data-testid={`session-connection-status-${s.id}`} className="flex items-center gap-1 text-[10px] font-bold text-emerald-500">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                      ONLINE
-                                    </span>
-                                  </div>
-
-                                  {/* Participant and Violation Telemetry Counters */}
-                                  <div className="grid grid-cols-2 gap-2 pt-1">
-                                    <div className="p-2.5 rounded-2xl bg-card/40 border border-border/50">
-                                      <span className="text-[9px] uppercase font-bold text-muted-foreground block">Jumlah Peserta</span>
-                                      <span data-testid={`session-participants-count-${s.id}`} className="text-sm font-black text-foreground">
-                                        {partCount} Peserta
-                                      </span>
+                              <div key={s.id} className="flex items-center justify-between py-2 text-xs">
+                                <div className="flex items-center gap-2 text-left">
+                                  <div className="relative">
+                                    <div className="h-8 w-8 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center font-black text-amber-500 text-xs">
+                                      Q
                                     </div>
-                                    <div className={`p-2.5 rounded-2xl border ${
-                                      violCount > 0 ? 'bg-red-500/10 border-red-500/30 text-red-500' : 'bg-card/40 border-border/50 text-muted-foreground'
-                                    }`}>
-                                      <span className="text-[9px] uppercase font-bold block">Pelanggaran</span>
-                                      <span data-testid={`session-violations-count-${s.id}`} className={`text-sm font-black ${violCount > 0 ? 'text-red-500 font-extrabold' : 'text-foreground'}`}>
-                                        {violCount > 0 ? `⚠️ ${violCount} Pelanggaran` : '0 Pelanggaran'}
-                                      </span>
-                                    </div>
+                                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-card bg-green-500 animate-pulse" />
+                                  </div>
+                                  <div>
+                                    <span className="font-bold text-foreground block line-clamp-1">{q?.title || 'Kuis Aktif'}</span>
+                                    <span className="text-[10px] text-muted-foreground block">
+                                      PIN: {q?.pin_code || s.pin_code || '------'} • {pCount} Peserta
+                                    </span>
                                   </div>
                                 </div>
-
-                                <div className="border-t border-border/50 pt-3 flex items-center justify-between text-[10px] text-muted-foreground">
-                                  <span className="font-bold uppercase tracking-wider">Soal Ke: {s.current_question_index + 1}</span>
+                                <div className="flex items-center gap-1.5">
+                                  {vCount > 0 && (
+                                    <span className="px-1.5 py-0.5 rounded text-[8px] font-black bg-red-500/15 text-red-500 border border-red-500/30">
+                                      ⚠️ {vCount}
+                                    </span>
+                                  )}
                                   <button
                                     type="button"
-                                    data-testid={`btn-monitor-session-${s.id}`}
                                     onClick={() => handleOpenMonitoringModal(s)}
-                                    className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 font-bold transition flex items-center gap-1 active:scale-95"
+                                    className="text-[9px] text-amber-500 hover:text-amber-400 font-bold bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-lg border border-amber-500/20 transition"
                                   >
-                                    <Activity className="h-3.5 w-3.5" /> Pantau Sesi
+                                    Pantau
                                   </button>
                                 </div>
                               </div>
                             );
                           })
+                        ) : userSessions.length > 0 ? (
+                          userSessions.map(us => {
+                            const u = profiles.find(p => p.id === us.user_id);
+                            return (
+                              <div key={us.id} className="flex items-center justify-between py-2 text-xs">
+                                <div className="flex items-center gap-2 text-left">
+                                  <div className="relative">
+                                    <LazyImage
+                                      src={u?.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(u?.full_name || 'us')}`}
+                                      alt="Avatar"
+                                      className="h-8 w-8 rounded-lg bg-background"
+                                    />
+                                    <span className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-card ${us.is_online ? 'bg-green-500 animate-pulse' : 'bg-zinc-500'}`} />
+                                  </div>
+                                  <div>
+                                    <span className="font-bold text-foreground block">{u?.full_name || 'System User'}</span>
+                                    <span className="text-[10px] text-muted-foreground block">{us.user_agent || 'Unknown browser'}</span>
+                                  </div>
+                                </div>
+                                <span className="text-[9px] text-muted-foreground font-semibold">
+                                  {us.is_online ? 'Online' : 'Offline'}
+                                </span>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <p className="text-xs italic text-muted-foreground py-6 text-center">
+                            Tidak ada sesi atau pengguna aktif saat ini.
+                          </p>
                         )}
                       </div>
                     </div>
-                  </div>
-                )}
 
-                {/* ==================== TAB: LOG AKTIVITAS ==================== */}
-                {activeTab === 'logs' && (
-                  <div className="space-y-6">
-                    {/* Action panel bar */}
-                    <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
-                      <div className="flex flex-wrap gap-4 w-full sm:w-auto">
-                        {/* Search */}
-                        <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
-                          <Search className="h-4 w-4 text-muted-foreground" />
-                          <input 
-                            type="text" 
-                            placeholder="Cari log..." 
-                            value={logSearch}
-                            onChange={(e) => { setLogSearch(e.target.value); setLogPage(1); }}
-                            className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-40"
-                          />
-                        </div>
-                        {/* Type filter */}
-                        <select
-                          value={logFilter}
-                          onChange={(e) => { setLogFilter(e.target.value); setLogPage(1); }}
-                          className="glass-panel px-4 py-2.5 rounded-2xl border text-xs text-foreground outline-none bg-card"
-                        >
-                          <option value="all">Semua Tipe Aktivitas</option>
-                          <option value="login">Masuk (Login)</option>
-                          <option value="logout">Keluar (Logout)</option>
-                          <option value="quiz">Kelola Kuis</option>
-                          <option value="admin">Aktivitas Admin</option>
-                          <option value="cheat">Kecurangan (Cheat)</option>
-                        </select>
+                    {/* Realtime System activity log (live audit feed) */}
+                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-4 lg:col-span-2">
+                      <div className="flex items-center justify-between border-b border-border/50 pb-2">
+                        <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                          <Activity className="h-4.5 w-4.5 text-amber-500" /> Log Aktivitas Realtime
+                        </h4>
+                        <span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded font-black uppercase">Live Logs</span>
                       </div>
-
-                      {/* Export CSV button */}
-                      <button
-                        onClick={handleExportCSV}
-                        className="flex items-center gap-2 rounded-2xl border border-border bg-card hover:bg-accent text-foreground text-xs font-bold px-5 py-3 active:scale-95 transition"
-                      >
-                        <Download className="h-4.5 w-4.5" />
-                        Ekspor Log (.CSV)
-                      </button>
-                    </div>
-
-                    {/* Table modern audit log */}
-                    <div className="glass-panel rounded-3xl overflow-hidden border">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
-                              <th className="px-6 py-4">Waktu Kejadian</th>
-                              <th className="px-6 py-4">Pengguna</th>
-                              <th className="px-6 py-4">Jenis Aksi</th>
-                              <th className="px-6 py-4">Detail Aktivitas</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-border text-sm">
-                            {paginatedLogs.map(l => {
-                              const u = profiles.find(p => p.id === l.user_id);
-                              return (
-                                <tr key={l.id} className="hover:bg-muted/10 transition">
-                                  <td className="px-6 py-4 text-xs font-mono text-muted-foreground text-left">
-                                    {new Date(l.created_at).toLocaleString('id-ID')}
-                                  </td>
-                                  <td className="px-6 py-4 text-left font-semibold text-xs">
-                                    {u?.full_name || 'SYSTEM / GUEST'}
-                                    <span className="text-[10px] text-muted-foreground block uppercase font-mono mt-0.5">{u?.role || 'SYSTEM'}</span>
-                                  </td>
-                                  <td className="px-6 py-4 text-left">
-                                    <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
-                                      l.action.includes('CHEAT') ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
-                                      l.action.includes('LOGIN') ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
-                                      l.action.includes('DELETE') ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
-                                      'bg-zinc-800 text-zinc-400 border border-zinc-700/50'
+                      <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                        {logs.slice(0, 5).map(l => {
+                          const u = profiles.find(p => p.id === l.user_id);
+                          return (
+                            <div key={l.id} className="flex flex-col sm:flex-row justify-between text-xs py-2 border-b border-dashed border-border/40 gap-1 text-left">
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className={`px-1.5 py-0.5 rounded text-[8px] font-bold ${l.action.includes('CHEAT') ? 'bg-red-500/10 text-red-500' :
+                                    l.action.includes('LOGIN') ? 'bg-blue-500/10 text-blue-500' : 'bg-zinc-800 text-zinc-400'
                                     }`}>
-                                      {l.action}
-                                    </span>
-                                  </td>
-                                  <td className="px-6 py-4 text-left text-xs text-muted-foreground leading-relaxed pr-8">
-                                    {l.details}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                                    {l.action}
+                                  </span>
+                                  <span className="font-bold text-foreground">{u?.full_name || 'System / Guest'}</span>
+                                </div>
+                                <p className="text-muted-foreground text-[11px] leading-tight pr-4">{l.details}</p>
+                              </div>
+                              <span className="text-[9px] text-zinc-500 shrink-0 font-mono self-start sm:self-center">
+                                {new Date(l.created_at).toLocaleTimeString('id-ID')}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
+                    </div>
+                  </div>
 
-                      {/* Pagination Controls */}
-                      {totalLogPages > 1 && (
-                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
-                          <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
-                            Menampilkan <span className="text-foreground">{(logPage - 1) * logsPerPage + 1}</span> - <span className="text-foreground">{Math.min(logPage * logsPerPage, filteredLogs.length)}</span> dari <span className="text-foreground">{filteredLogs.length}</span> log
-                          </span>
-                          
-                          <div className="flex items-center gap-1">
+                  {/* Alerts / Realtime notification panel */}
+                  {notifications.filter(n => !n.is_read).length > 0 && (
+                    <div className="glass-panel p-6 rounded-3xl border border-red-500/20 bg-red-500/5 space-y-3">
+                      <h4 className="text-xs font-bold text-red-500 uppercase tracking-wider flex items-center gap-2">
+                        <AlertTriangle className="h-4.5 w-4.5" /> Peringatan Keamanan Realtime
+                      </h4>
+                      <div className="space-y-2">
+                        {notifications.filter(n => !n.is_read).map(n => (
+                          <div key={n.id} className="flex items-center justify-between bg-card/60 border border-border p-3.5 rounded-2xl text-xs text-left">
+                            <div>
+                              <span className="font-bold text-foreground block">{n.title}</span>
+                              <span className="text-muted-foreground text-[11px] block mt-0.5">{n.message}</span>
+                            </div>
                             <button
-                              onClick={() => setLogPage(prev => Math.max(1, prev - 1))}
-                              disabled={logPage === 1}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                              onClick={() => clearNotification(n.id)}
+                              className="px-2.5 py-1 text-[10px] font-bold rounded-xl hover:bg-accent border transition text-muted-foreground hover:text-foreground shrink-0"
                             >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            {[...Array(totalLogPages)].map((_, i) => (
-                              <button
-                                key={i}
-                                onClick={() => setLogPage(i + 1)}
-                                className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${
-                                  logPage === i + 1 
-                                    ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15' 
-                                    : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
-                                }`}
-                              >
-                                {i + 1}
-                              </button>
-                            ))}
-                            <button
-                              onClick={() => setLogPage(prev => Math.min(totalLogPages, prev + 1))}
-                              disabled={logPage === totalLogPages}
-                              className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
-                            >
-                              <ChevronRight className="h-4 w-4" />
+                              Sembunyikan
                             </button>
                           </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ==================== TAB: KELOLA PENGGUNA ==================== */}
+              {activeTab === 'users' && (
+                <div className="space-y-6">
+                  {/* Filter, search, and action bar */}
+                  <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+                    <div className="flex flex-col sm:flex-row gap-4 w-full md:w-auto">
+                      {/* Search */}
+                      <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
+                        <Search className="h-4 w-4 text-muted-foreground" />
+                        <input
+                          type="text"
+                          placeholder="Cari nama/email/kelas..."
+                          value={userSearch}
+                          onChange={(e) => { setUserSearch(e.target.value); setUserPage(1); }}
+                          className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-44"
+                        />
+                      </div>
+                      {/* Role filter */}
+                      <select
+                        value={userRoleFilter}
+                        onChange={(e) => { setUserRoleFilter(e.target.value as any); setUserPage(1); }}
+                        className="glass-panel px-4 py-2.5 rounded-2xl border text-xs text-foreground outline-none bg-card"
+                      >
+                        <option value="all">Semua Peran (Role)</option>
+                        <option value="admin">Admin</option>
+                        <option value="teacher">Guru</option>
+                        <option value="student">Murid</option>
+                      </select>
+                    </div>
+
+                    {/* Action buttons: Reset Requests + Import Excel + Add user */}
+                    <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+                      {!isMock && (
+                        <button
+                          type="button"
+                          data-testid="btn-password-reset-requests"
+                          onClick={() => {
+                            setLastApprovedCode(null);
+                            void loadPasswordResetRequests();
+                            setShowPasswordResetsModal(true);
+                          }}
+                          className="flex items-center gap-2 rounded-2xl bg-card border border-border hover:bg-muted text-foreground font-bold text-xs px-4 py-3 shadow-sm active:scale-95 transition"
+                        >
+                          <Key className="h-4 w-4 text-primary" />
+                          <span>Permintaan Reset</span>
+                          {passwordResetRequests.filter(r => r.status === 'pending').length > 0 && (
+                            <span
+                              data-testid="badge-pending-resets"
+                              className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-600 text-white"
+                            >
+                              {passwordResetRequests.filter(r => r.status === 'pending').length}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                      {!isMock && (
+                        <button
+                          type="button"
+                          data-testid="btn-import-excel"
+                          onClick={() => setShowImportUsersModal(true)}
+                          className="flex items-center gap-2 rounded-2xl bg-emerald-600 text-white font-black text-xs px-4 py-3 hover:bg-emerald-700 shadow shadow-emerald-600/15 active:scale-95 transition"
+                        >
+                          <FileSpreadsheet className="h-4.5 w-4.5" />
+                          Import Excel
+                        </button>
+                      )}
+                      <button
+                        onClick={() => {
+                          setSelectedUser(null);
+                          setUserForm({
+                            fullName: '',
+                            email: '',
+                            username: '',
+                            password: '',
+                            role: 'student',
+                            status: 'active',
+                            avatarUrl: ''
+                          });
+                          setShowAddUserModal(true);
+                        }}
+                        className="flex items-center gap-2 rounded-2xl bg-amber-500 text-yellow-950 font-black text-xs px-5 py-3 hover:bg-amber-600 shadow shadow-amber-500/10 active:scale-95 transition"
+                      >
+                        <Plus className="h-4.5 w-4.5" />
+                        Tambah Pengguna
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Data Table modern */}
+                  <div className="glass-panel rounded-3xl overflow-hidden border">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
+                            <th className="px-6 py-4">Pengguna</th>
+                            <th className="px-6 py-4">Username & Email</th>
+                            <th className="px-6 py-4">Peran (Role)</th>
+                            <th className="px-6 py-4">Status Akun</th>
+                            <th className="px-6 py-4 text-right">Kelola</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-sm">
+                          {paginatedUsers.map((u) => (
+                            <tr key={u.id} className="hover:bg-muted/10 transition">
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-3 text-left">
+                                  <LazyImage
+                                    src={u.avatar_url || `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(u.full_name)}`}
+                                    alt={u.full_name}
+                                    className="h-10 w-10 rounded-full border bg-background"
+                                  />
+                                  <div>
+                                    <span className="font-bold text-foreground block">{u.full_name}</span>
+                                    <span className="text-[10px] text-muted-foreground block">ID: {u.id.slice(0, 8)}...</span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-left">
+                                <span className="font-semibold text-xs text-foreground block">{u.username || '@' + u.full_name.toLowerCase().replace(/\s+/g, '')}</span>
+                                <span className="text-[11px] text-muted-foreground block">{u.email || (u.username ? u.username + '@sinesa.com' : 'user@sinesa.com')}</span>
+                              </td>
+                              <td className="px-6 py-4 text-left">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${u.role === 'admin' ? 'bg-red-500/10 border-red-500/20 text-red-500' :
+                                    u.role === 'teacher' ? 'bg-blue-500/10 border-blue-500/20 text-blue-500' :
+                                      'bg-yellow-500/10 border-yellow-500/20 text-yellow-500'
+                                    }`}>
+                                    {u.role}
+                                  </span>
+                                  {u.class_name && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary border border-primary/20">
+                                      Kelas {u.class_name}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 text-left">
+                                <button
+                                  onClick={() => toggleUserStatus(u)}
+                                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${u.status !== 'inactive'
+                                    ? 'bg-green-500/10 border-green-500/20 text-green-500 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20'
+                                    : 'bg-red-500/10 border-red-500/20 text-red-500 hover:bg-green-500/10 hover:text-green-500 hover:border-green-500/20'
+                                    }`}
+                                  title={u.status !== 'inactive' ? 'Nonaktifkan Akun' : 'Aktifkan Akun'}
+                                >
+                                  {u.status !== 'inactive' ? 'Aktif' : 'Nonaktif'}
+                                </button>
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                <div className="flex justify-end gap-1">
+                                  <button
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setUserForm({
+                                        fullName: u.full_name,
+                                        email: u.email || (u.username ? u.username + '@sinesa.com' : ''),
+                                        username: u.username || '',
+                                        password: '',
+                                        role: u.role,
+                                        status: u.status || 'active',
+                                        avatarUrl: u.avatar_url || ''
+                                      });
+                                      setShowEditUserModal(true);
+                                    }}
+                                    className="p-2 rounded-xl text-primary hover:bg-primary/10 border border-transparent transition"
+                                    title="Edit Pengguna"
+                                  >
+                                    <Edit className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setResetPasswordValue('');
+                                      setShowResetPasswordModal(true);
+                                    }}
+                                    className="p-2 rounded-xl text-yellow-500 hover:bg-yellow-500/10 border border-transparent transition"
+                                    title="Reset Password"
+                                  >
+                                    <Key className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteUser(u.id, u.full_name)}
+                                    className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent transition"
+                                    title="Hapus Pengguna"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    {totalUserPages > 1 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
+                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                          Menampilkan <span className="text-foreground">{(userPage - 1) * usersPerPage + 1}</span> - <span className="text-foreground">{Math.min(userPage * usersPerPage, filteredUsers.length)}</span> dari <span className="text-foreground">{filteredUsers.length}</span> pengguna
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setUserPage(prev => Math.max(1, prev - 1))}
+                            disabled={userPage === 1}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          {[...Array(totalUserPages)].map((_, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setUserPage(i + 1)}
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${userPage === i + 1
+                                ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15'
+                                : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
+                                }`}
+                            >
+                              {i + 1}
+                            </button>
+                          ))}
+                          <button
+                            onClick={() => setUserPage(prev => Math.min(totalUserPages, prev + 1))}
+                            disabled={userPage === totalUserPages}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
                         </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ==================== TAB: KELOLA KUIS ==================== */}
+              {activeTab === 'quizzes' && (
+                <div className="space-y-8">
+                  {/* Search and Header */}
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
+                      <Search className="h-4 w-4 text-muted-foreground" />
+                      <input
+                        type="text"
+                        placeholder="Cari kuis / guru..."
+                        value={quizSearch}
+                        onChange={(e) => { setQuizSearch(e.target.value); setQuizPage(1); }}
+                        className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-40"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quizzes Table List */}
+                  <div className="glass-panel rounded-3xl overflow-hidden border">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
+                            <th className="px-6 py-4">Judul Kuis</th>
+                            <th className="px-6 py-4">Guru Pembuat</th>
+                            <th className="px-6 py-4">Kode PIN</th>
+                            <th className="px-6 py-4">Tanggal Dibuat</th>
+                            <th className="px-6 py-4">Status</th>
+                            <th className="px-6 py-4 text-right">Kelola</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-sm">
+                          {paginatedQuizzes.map(q => {
+                            const t = profiles.find(p => p.id === q.teacher_id);
+                            return (
+                              <tr key={q.id} className="hover:bg-muted/10 transition">
+                                <td className="px-6 py-4 text-left">
+                                  <span className="font-bold text-foreground block line-clamp-1">{q.title}</span>
+                                  {(q.subject || q.target_class) && (
+                                    <span className="text-[10px] text-primary font-semibold block truncate max-w-xs">
+                                      {[q.subject, q.target_class].filter(Boolean).join(' • ')}
+                                    </span>
+                                  )}
+                                  <span className="text-[10px] text-muted-foreground block truncate max-w-xs">{q.description || 'Tanpa deskripsi'}</span>
+                                </td>
+                                <td className="px-6 py-4 text-left font-semibold text-xs">
+                                  {t?.full_name || 'Guru Terhapus'}
+                                </td>
+                                <td className="px-6 py-4 text-left font-mono font-bold text-xs tracking-wider text-primary">
+                                  {q.pin_code}
+                                </td>
+                                <td className="px-6 py-4 text-left text-xs text-muted-foreground">
+                                  {new Date(q.created_at).toLocaleDateString('id-ID')}
+                                </td>
+                                <td className="px-6 py-4 text-left">
+                                  <button
+                                    onClick={() => toggleQuizStatus(q)}
+                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition ${q.status !== 'inactive'
+                                      ? 'bg-green-500/10 border-green-500/20 text-green-500 hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/20'
+                                      : 'bg-red-500/10 border-red-500/20 text-red-500 hover:bg-green-500/10 hover:text-green-500 hover:border-green-500/20'
+                                      }`}
+                                    title={q.status !== 'inactive' ? 'Nonaktifkan Kuis' : 'Aktifkan Kuis'}
+                                  >
+                                    {q.status !== 'inactive' ? 'Aktif' : 'Nonaktif'}
+                                  </button>
+                                </td>
+                                <td className="px-6 py-4 text-right">
+                                  <button
+                                    onClick={() => handleDeleteQuiz(q)}
+                                    className="p-2 rounded-xl text-destructive hover:bg-destructive/10 border border-transparent transition"
+                                    title="Hapus Kuis"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    {totalQuizPages > 1 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
+                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                          Menampilkan <span className="text-foreground">{(quizPage - 1) * quizzesPerPage + 1}</span> - <span className="text-foreground">{Math.min(quizPage * quizzesPerPage, filteredQuizzes.length)}</span> dari <span className="text-foreground">{filteredQuizzes.length}</span> kuis
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setQuizPage(prev => Math.max(1, prev - 1))}
+                            disabled={quizPage === 1}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          {[...Array(totalQuizPages)].map((_, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setQuizPage(i + 1)}
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${quizPage === i + 1
+                                ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15'
+                                : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
+                                }`}
+                            >
+                              {i + 1}
+                            </button>
+                          ))}
+                          <button
+                            onClick={() => setQuizPage(prev => Math.min(totalQuizPages, prev + 1))}
+                            disabled={quizPage === totalQuizPages}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Monitoring Sesi Kuis Realtime */}
+                  <div className="space-y-4">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-2 border-b border-border/50 pb-2 text-left">
+                      <Activity className="h-4.5 w-4.5 text-amber-500" /> Monitoring Sesi Kuis Aktif ({sessions.filter(s => s.status !== 'completed').length})
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {sessions.filter(s => s.status !== 'completed').length === 0 ? (
+                        <p className="text-xs italic text-muted-foreground col-span-full border border-dashed rounded-3xl p-8 text-center bg-card/10">
+                          Tidak ada sesi kuis yang sedang berlangsung saat ini.
+                        </p>
+                      ) : (
+                        sessions.filter(s => s.status !== 'completed').map(s => {
+                          const q = quizzes.find(quiz => quiz.id === s.quiz_id);
+                          const host = profiles.find(p => p.id === s.host_id);
+                          const partCount = s.participant_count ?? 0;
+                          const violCount = s.total_violations ?? 0;
+
+                          return (
+                            <div
+                              key={s.id}
+                              data-testid={`session-card-${s.id}`}
+                              className="glass-panel p-5 rounded-3xl border bg-card/25 text-left flex flex-col justify-between space-y-4 shadow hover:border-amber-500/20 transition"
+                            >
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span
+                                    data-testid={`session-status-${s.id}`}
+                                    className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${s.status === 'active' ? 'bg-green-500/10 text-green-500' : 'bg-blue-500/10 text-blue-500'
+                                      }`}
+                                  >
+                                    {s.status === 'active' ? '🔴 Sesi Aktif' : '🔵 Menunggu di Lobby'}
+                                  </span>
+                                  <span className="font-mono text-xs font-bold text-muted-foreground">
+                                    PIN: {q?.pin_code || s.pin_code || '------'}
+                                  </span>
+                                </div>
+
+                                <h4 className="font-extrabold text-sm text-foreground line-clamp-1">{q?.title || 'Kuis Tanpa Judul'}</h4>
+                                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                                  <span className="font-semibold">Host: {host?.full_name || 'Host'}</span>
+                                  <span data-testid={`session-connection-status-${s.id}`} className="flex items-center gap-1 text-[10px] font-bold text-emerald-500">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                    ONLINE
+                                  </span>
+                                </div>
+
+                                {/* Participant and Violation Telemetry Counters */}
+                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                  <div className="p-2.5 rounded-2xl bg-card/40 border border-border/50">
+                                    <span className="text-[9px] uppercase font-bold text-muted-foreground block">Jumlah Peserta</span>
+                                    <span data-testid={`session-participants-count-${s.id}`} className="text-sm font-black text-foreground">
+                                      {partCount} Peserta
+                                    </span>
+                                  </div>
+                                  <div className={`p-2.5 rounded-2xl border ${violCount > 0 ? 'bg-red-500/10 border-red-500/30 text-red-500' : 'bg-card/40 border-border/50 text-muted-foreground'
+                                    }`}>
+                                    <span className="text-[9px] uppercase font-bold block">Pelanggaran</span>
+                                    <span data-testid={`session-violations-count-${s.id}`} className={`text-sm font-black ${violCount > 0 ? 'text-red-500 font-extrabold' : 'text-foreground'}`}>
+                                      {violCount > 0 ? `⚠️ ${violCount} Pelanggaran` : '0 Pelanggaran'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="border-t border-border/50 pt-3 flex items-center justify-between text-[10px] text-muted-foreground">
+                                <span className="font-bold uppercase tracking-wider">Soal Ke: {s.current_question_index + 1}</span>
+                                <button
+                                  type="button"
+                                  data-testid={`btn-monitor-session-${s.id}`}
+                                  onClick={() => handleOpenMonitoringModal(s)}
+                                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 border border-amber-500/30 font-bold transition flex items-center gap-1 active:scale-95"
+                                >
+                                  <Activity className="h-3.5 w-3.5" /> Pantau Sesi
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })
                       )}
                     </div>
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* ==================== TAB: PENGATURAN SISTEM ==================== */}
-                {activeTab === 'settings' && (
-                  <form onSubmit={handleSaveSettings} className="space-y-8 max-w-2xl text-left">
-                    {/* 1. School Settings */}
-                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
-                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
-                        Pengaturan Identitas Sekolah (School Settings)
-                      </h3>
+              {/* ==================== TAB: LOG AKTIVITAS ==================== */}
+              {activeTab === 'logs' && (
+                <div className="space-y-6">
+                  {/* Action panel bar */}
+                  <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+                    <div className="flex flex-wrap gap-4 w-full sm:w-auto">
+                      {/* Search */}
+                      <div className="glass-panel px-4 py-2.5 rounded-2xl flex items-center gap-3 shrink-0 max-w-xs border">
+                        <Search className="h-4 w-4 text-muted-foreground" />
+                        <input
+                          type="text"
+                          placeholder="Cari log..."
+                          value={logSearch}
+                          onChange={(e) => { setLogSearch(e.target.value); setLogPage(1); }}
+                          className="bg-transparent text-xs outline-none border-none placeholder-muted-foreground w-40"
+                        />
+                      </div>
+                      {/* Type filter */}
+                      <select
+                        value={logFilter}
+                        onChange={(e) => { setLogFilter(e.target.value); setLogPage(1); }}
+                        className="glass-panel px-4 py-2.5 rounded-2xl border text-xs text-foreground outline-none bg-card"
+                      >
+                        <option value="all">Semua Tipe Aktivitas</option>
+                        <option value="login">Masuk (Login)</option>
+                        <option value="logout">Keluar (Logout)</option>
+                        <option value="quiz">Kelola Kuis</option>
+                        <option value="admin">Aktivitas Admin</option>
+                        <option value="cheat">Kecurangan (Cheat)</option>
+                      </select>
+                    </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Nama Sekolah</label>
-                          <input 
-                            data-testid="input-school-name"
-                            type="text"
-                            value={settings.school_name || ''}
-                            onChange={(e) => setSettings({ ...settings, school_name: e.target.value })}
-                            placeholder="Contoh: SDN 012 Babakan Ciparay"
-                            className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">NPSN (Nomor Pokok Sekolah)</label>
-                          <input 
-                            data-testid="input-school-npsn"
-                            type="text"
-                            value={settings.school_npsn || ''}
-                            onChange={(e) => setSettings({ ...settings, school_npsn: e.target.value })}
-                            placeholder="Contoh: 20219584"
-                            className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
-                          />
+                    {/* Export CSV button */}
+                    <button
+                      onClick={handleExportCSV}
+                      className="flex items-center gap-2 rounded-2xl border border-border bg-card hover:bg-accent text-foreground text-xs font-bold px-5 py-3 active:scale-95 transition"
+                    >
+                      <Download className="h-4.5 w-4.5" />
+                      Ekspor Log (.CSV)
+                    </button>
+                  </div>
+
+                  {/* Table modern audit log */}
+                  <div className="glass-panel rounded-3xl overflow-hidden border">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-muted/40 border-b border-border text-xs text-muted-foreground uppercase font-bold">
+                            <th className="px-6 py-4">Waktu Kejadian</th>
+                            <th className="px-6 py-4">Pengguna</th>
+                            <th className="px-6 py-4">Jenis Aksi</th>
+                            <th className="px-6 py-4">Detail Aktivitas</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-sm">
+                          {paginatedLogs.map(l => {
+                            const u = profiles.find(p => p.id === l.user_id);
+                            return (
+                              <tr key={l.id} className="hover:bg-muted/10 transition">
+                                <td className="px-6 py-4 text-xs font-mono text-muted-foreground text-left">
+                                  {new Date(l.created_at).toLocaleString('id-ID')}
+                                </td>
+                                <td className="px-6 py-4 text-left font-semibold text-xs">
+                                  {u?.full_name || 'SYSTEM / GUEST'}
+                                  <span className="text-[10px] text-muted-foreground block uppercase font-mono mt-0.5">{u?.role || 'SYSTEM'}</span>
+                                </td>
+                                <td className="px-6 py-4 text-left">
+                                  <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${l.action.includes('CHEAT') ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                                    l.action.includes('LOGIN') ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
+                                      l.action.includes('DELETE') ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                                        'bg-zinc-800 text-zinc-400 border border-zinc-700/50'
+                                    }`}>
+                                    {l.action}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 text-left text-xs text-muted-foreground leading-relaxed pr-8">
+                                  {l.details}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {/* Pagination Controls */}
+                    {totalLogPages > 1 && (
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 border-t border-border/50">
+                        <span className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider">
+                          Menampilkan <span className="text-foreground">{(logPage - 1) * logsPerPage + 1}</span> - <span className="text-foreground">{Math.min(logPage * logsPerPage, filteredLogs.length)}</span> dari <span className="text-foreground">{filteredLogs.length}</span> log
+                        </span>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setLogPage(prev => Math.max(1, prev - 1))}
+                            disabled={logPage === 1}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          {[...Array(totalLogPages)].map((_, i) => (
+                            <button
+                              key={i}
+                              onClick={() => setLogPage(i + 1)}
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition border ${logPage === i + 1
+                                ? 'bg-amber-500 border-amber-500 text-yellow-950 font-black shadow-lg shadow-amber-500/15'
+                                : 'bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent'
+                                }`}
+                            >
+                              {i + 1}
+                            </button>
+                          ))}
+                          <button
+                            onClick={() => setLogPage(prev => Math.min(totalLogPages, prev + 1))}
+                            disabled={logPage === totalLogPages}
+                            className="p-2 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed transition"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
+              {/* ==================== TAB: PENGATURAN SISTEM ==================== */}
+              {activeTab === 'settings' && (
+                <form onSubmit={handleSaveSettings} className="space-y-8 max-w-2xl text-left">
+                  {/* 1. School Settings */}
+                  <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
+                      Pengaturan Identitas Sekolah (School Settings)
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                       <div>
-                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Alamat Sekolah</label>
-                        <input 
-                          data-testid="input-school-address"
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Nama Sekolah</label>
+                        <input
+                          data-testid="input-school-name"
                           type="text"
-                          value={settings.school_address || ''}
-                          onChange={(e) => setSettings({ ...settings, school_address: e.target.value })}
-                          placeholder="Contoh: Jl. Babakan Ciparay No. 12, Kota Bandung"
+                          value={settings.school_name || ''}
+                          onChange={(e) => setSettings({ ...settings, school_name: e.target.value })}
+                          placeholder="Contoh: SDN 012 Babakan Ciparay"
+                          className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">NPSN (Nomor Pokok Sekolah)</label>
+                        <input
+                          data-testid="input-school-npsn"
+                          type="text"
+                          value={settings.school_npsn || ''}
+                          onChange={(e) => setSettings({ ...settings, school_npsn: e.target.value })}
+                          placeholder="Contoh: 20219584"
                           className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
                         />
                       </div>
                     </div>
 
-                    {/* 2. Registration & Access Settings */}
-                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
-                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
-                        Pengaturan Pendaftaran & Akses (Registration Settings)
-                      </h3>
+                    <div>
+                      <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Alamat Sekolah</label>
+                      <input
+                        data-testid="input-school-address"
+                        type="text"
+                        value={settings.school_address || ''}
+                        onChange={(e) => setSettings({ ...settings, school_address: e.target.value })}
+                        placeholder="Contoh: Jl. Babakan Ciparay No. 12, Kota Bandung"
+                        className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
+                      />
+                    </div>
+                  </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Pendaftaran Mandiri Siswa</label>
-                          <div className="flex gap-3">
-                            <button
-                              type="button"
-                              data-testid="btn-registration-enable"
-                              onClick={() => setSettings({ ...settings, registration_enabled: 'true', allow_registration: 'true', allow_student_registration: 'true' })}
-                              className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${
-                                settings.registration_enabled === 'true' 
-                                  ? 'border-primary bg-primary/10 text-primary' 
-                                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                  {/* 2. Registration & Access Settings */}
+                  <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
+                      Pengaturan Pendaftaran & Akses (Registration Settings)
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Pendaftaran Mandiri Siswa</label>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            data-testid="btn-registration-enable"
+                            onClick={() => setSettings({ ...settings, registration_enabled: 'true', allow_registration: 'true', allow_student_registration: 'true' })}
+                            className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${settings.registration_enabled === 'true'
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted'
                               }`}
-                            >
-                              Terbuka
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="btn-registration-disable"
-                              onClick={() => setSettings({ ...settings, registration_enabled: 'false', allow_registration: 'false', allow_student_registration: 'false' })}
-                              className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${
-                                settings.registration_enabled === 'false' 
-                                  ? 'border-red-500/50 bg-red-500/10 text-red-500' 
-                                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                          >
+                            Terbuka
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="btn-registration-disable"
+                            onClick={() => setSettings({ ...settings, registration_enabled: 'false', allow_registration: 'false', allow_student_registration: 'false' })}
+                            className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${settings.registration_enabled === 'false'
+                              ? 'border-red-500/50 bg-red-500/10 text-red-500'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted'
                               }`}
-                            >
-                              Ditutup
-                            </button>
-                          </div>
+                          >
+                            Ditutup
+                          </button>
                         </div>
+                      </div>
 
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Peserta Tamu / Mode Tamu</label>
-                          <div className="flex gap-3">
-                            <button
-                              type="button"
-                              data-testid="btn-guest-enable"
-                              onClick={() => setSettings({ ...settings, allow_guest_participants: 'true' })}
-                              className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${
-                                settings.allow_guest_participants === 'true' 
-                                  ? 'border-primary bg-primary/10 text-primary' 
-                                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-2">Peserta Tamu / Mode Tamu</label>
+                        <div className="flex gap-3">
+                          <button
+                            type="button"
+                            data-testid="btn-guest-enable"
+                            onClick={() => setSettings({ ...settings, allow_guest_participants: 'true' })}
+                            className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${settings.allow_guest_participants === 'true'
+                              ? 'border-primary bg-primary/10 text-primary'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted'
                               }`}
-                            >
-                              Diizinkan
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="btn-guest-disable"
-                              onClick={() => setSettings({ ...settings, allow_guest_participants: 'false' })}
-                              className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${
-                                settings.allow_guest_participants === 'false' 
-                                  ? 'border-red-500/50 bg-red-500/10 text-red-500' 
-                                  : 'border-border bg-background text-muted-foreground hover:bg-muted'
+                          >
+                            Diizinkan
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="btn-guest-disable"
+                            onClick={() => setSettings({ ...settings, allow_guest_participants: 'false' })}
+                            className={`flex-1 py-2.5 rounded-2xl border text-xs font-bold transition ${settings.allow_guest_participants === 'false'
+                              ? 'border-red-500/50 bg-red-500/10 text-red-500'
+                              : 'border-border bg-background text-muted-foreground hover:bg-muted'
                               }`}
-                            >
-                              Dilarang
-                            </button>
-                          </div>
+                          >
+                            Dilarang
+                          </button>
                         </div>
                       </div>
                     </div>
+                  </div>
 
-                    {/* 3. Appearance & Application Settings */}
-                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
-                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
-                        Pengaturan Tampilan & Aplikasi
-                      </h3>
+                  {/* 3. Appearance & Application Settings */}
+                  <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
+                      Pengaturan Tampilan & Aplikasi
+                    </h3>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Nama Aplikasi</label>
-                          <input 
-                            data-testid="input-app-name"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Nama Aplikasi</label>
+                        <input
+                          data-testid="input-app-name"
+                          type="text"
+                          value={settings.app_name || ''}
+                          onChange={(e) => setSettings({ ...settings, app_name: e.target.value })}
+                          className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Logo URL</label>
+                        <div className="flex gap-2 items-center">
+                          <div className="h-11 w-11 rounded-xl bg-white border border-border/60 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            <img
+                              src={settings.app_logo || '/logo-sdn012.png'}
+                              alt="Logo Preview"
+                              className="h-9 w-9 object-contain"
+                              onError={(e) => {
+                                (e.target as HTMLImageElement).src = '/logo-sdn012.png';
+                              }}
+                            />
+                          </div>
+                          <input
+                            data-testid="input-app-logo"
                             type="text"
-                            value={settings.app_name || ''}
-                            onChange={(e) => setSettings({ ...settings, app_name: e.target.value })}
+                            value={settings.app_logo || ''}
+                            onChange={(e) => setSettings({ ...settings, app_logo: e.target.value })}
+                            placeholder="/logo-sdn012.png atau URL eksternal"
                             className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
                           />
                         </div>
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Logo URL</label>
-                          <div className="flex gap-2 items-center">
-                            <div className="h-11 w-11 rounded-xl bg-white border border-border/60 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                              <img 
-                                src={settings.app_logo || '/logo-sdn012.png'} 
-                                alt="Logo Preview"
-                                className="h-9 w-9 object-contain"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).src = '/logo-sdn012.png';
-                                }}
-                              />
-                            </div>
-                            <input 
-                              data-testid="input-app-logo"
-                              type="text"
-                              value={settings.app_logo || ''}
-                              onChange={(e) => setSettings({ ...settings, app_logo: e.target.value })}
-                              placeholder="/logo-sdn012.png atau URL eksternal"
-                              className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
-                            />
-                          </div>
-                        </div>
                       </div>
+                    </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Warna Tema Utama</label>
-                          <select
-                            data-testid="select-theme-color"
-                            value={settings.theme_color || 'blue'}
-                            onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })}
-                            className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">Warna Tema Utama</label>
+                        <select
+                          data-testid="select-theme-color"
+                          value={settings.theme_color || 'blue'}
+                          onChange={(e) => setSettings({ ...settings, theme_color: e.target.value })}
+                          className="w-full rounded-2xl border border-border bg-background/50 px-4 py-3 text-sm font-semibold outline-none focus:border-primary text-foreground"
+                        >
+                          <option value="blue">Biru Premium</option>
+                          <option value="yellow">Kuning Neon</option>
+                          <option value="emerald">Hijau Emerald</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Default Kuis settings */}
+                  <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
+                    <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
+                      Pengaturan Bawaan Kuis Baru (Default Quiz Config)
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Anti Cheat Default</label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_anti_cheat_enabled: 'true' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_anti_cheat_enabled === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
+                              }`}
                           >
-                            <option value="blue">Biru Premium</option>
-                            <option value="yellow">Kuning Neon</option>
-                            <option value="emerald">Hijau Emerald</option>
-                          </select>
+                            Aktif
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_anti_cheat_enabled: 'false' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_anti_cheat_enabled === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
+                              }`}
+                          >
+                            Mati
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Leaderboard Default</label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_leaderboard_enabled: 'true' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_leaderboard_enabled === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
+                              }`}
+                          >
+                            Aktif
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_leaderboard_enabled: 'false' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_leaderboard_enabled === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
+                              }`}
+                          >
+                            Mati
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Tampil Hasil Default</label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_show_final_result: 'true' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_show_final_result === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
+                              }`}
+                          >
+                            Aktif
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSettings({ ...settings, default_show_final_result: 'false' })}
+                            className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${settings.default_show_final_result === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
+                              }`}
+                          >
+                            Mati
+                          </button>
                         </div>
                       </div>
                     </div>
+                  </div>
 
-                    {/* Default Kuis settings */}
-                    <div className="glass-panel p-6 rounded-3xl border bg-card/10 space-y-6">
-                      <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider border-b border-border/50 pb-2">
-                        Pengaturan Bawaan Kuis Baru (Default Quiz Config)
-                      </h3>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Anti Cheat Default</label>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_anti_cheat_enabled: 'true' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_anti_cheat_enabled === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Aktif
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_anti_cheat_enabled: 'false' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_anti_cheat_enabled === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Mati
-                            </button>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Leaderboard Default</label>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_leaderboard_enabled: 'true' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_leaderboard_enabled === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Aktif
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_leaderboard_enabled: 'false' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_leaderboard_enabled === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Mati
-                            </button>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-2">Tampil Hasil Default</label>
-                          <div className="flex gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_show_final_result: 'true' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_show_final_result === 'true' ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Aktif
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSettings({ ...settings, default_show_final_result: 'false' })}
-                              className={`flex-1 py-2 rounded-xl border text-[10px] font-bold transition ${
-                                settings.default_show_final_result === 'false' ? 'border-red-500/50 bg-red-500/10 text-red-500' : 'border-border bg-background text-muted-foreground'
-                              }`}
-                            >
-                              Mati
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      data-testid="btn-save-settings"
-                      type="submit"
-                      className="rounded-2xl bg-amber-500 hover:bg-amber-600 text-yellow-950 font-black text-xs px-6 py-4 shadow-lg shadow-amber-500/25 transition active:scale-95"
-                    >
-                      Simpan Konfigurasi Sistem
-                    </button>
-                  </form>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </main>
-      </div>
+                  <button
+                    data-testid="btn-save-settings"
+                    type="submit"
+                    className="rounded-2xl bg-amber-500 hover:bg-amber-600 text-yellow-950 font-black text-xs px-6 py-4 shadow-lg shadow-amber-500/25 transition active:scale-95"
+                  >
+                    Simpan Konfigurasi Sistem
+                  </button>
+                </form>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </AppShell>
 
       {/* 3. MODALS POPUP / CONFIRMATION FORMS */}
       {/* Add / Edit User Modal */}
@@ -2454,8 +2249,8 @@ export const AdminDashboard: React.FC = () => {
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-dashed hover:bg-muted cursor-pointer text-[10px] font-semibold text-muted-foreground hover:text-foreground transition select-none">
                       <UploadCloud className="h-3.5 w-3.5" />
                       Pilih Foto Profil
-                      <input 
-                        type="file" 
+                      <input
+                        type="file"
                         accept="image/*"
                         onChange={handleAvatarUpload}
                         className="hidden"
@@ -2468,8 +2263,8 @@ export const AdminDashboard: React.FC = () => {
 
               <div>
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Nama Lengkap</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={userForm.fullName}
                   onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
                   placeholder="Budi Santoso"
@@ -2480,8 +2275,8 @@ export const AdminDashboard: React.FC = () => {
 
               <div>
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Username</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={userForm.username}
                   onChange={(e) => setUserForm({ ...userForm, username: e.target.value.trim().toLowerCase().replace(/\s+/g, '_') })}
                   placeholder="budi_s"
@@ -2492,8 +2287,8 @@ export const AdminDashboard: React.FC = () => {
 
               <div>
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Email</label>
-                <input 
-                  type="email" 
+                <input
+                  type="email"
                   value={userForm.email}
                   onChange={(e) => setUserForm({ ...userForm, email: e.target.value.trim() })}
                   placeholder="budi@school.sch.id"
@@ -2507,7 +2302,7 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Kata Sandi (Password)</label>
                     <div className="relative">
-                      <input 
+                      <input
                         type={showPasswordText ? 'text' : 'password'}
                         value={userForm.password}
                         onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
@@ -2601,7 +2396,7 @@ export const AdminDashboard: React.FC = () => {
               <div>
                 <label className="text-[10px] font-bold text-muted-foreground uppercase block mb-1">Password Baru</label>
                 <div className="relative">
-                  <input 
+                  <input
                     type={showPasswordText ? 'text' : 'password'}
                     value={resetPasswordValue}
                     onChange={(e) => setResetPasswordValue(e.target.value)}
@@ -2642,7 +2437,7 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Session Realtime Monitoring Modal */}
       {monitoringSessionId && (
-        <div 
+        <div
           data-testid="admin-session-monitoring-modal"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto"
         >
@@ -2676,8 +2471,8 @@ export const AdminDashboard: React.FC = () => {
 
               const mergedViolations: typeof rawViolations = [...rawViolations];
               participantViolations.forEach(pv => {
-                const exists = mergedViolations.some(v => 
-                  (pv.student_id && v.student_id === pv.student_id) || 
+                const exists = mergedViolations.some(v =>
+                  (pv.student_id && v.student_id === pv.student_id) ||
                   (v.student_name && v.student_name === pv.student_name)
                 );
                 if (!exists) {
@@ -2732,7 +2527,7 @@ export const AdminDashboard: React.FC = () => {
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                       <div className="glass-panel p-4 rounded-2xl border bg-card/40 space-y-1">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status Sesi</span>
-                        <h4 
+                        <h4
                           data-testid="monitor-status-session"
                           className="text-sm font-black text-foreground flex items-center gap-1.5"
                         >
@@ -2748,7 +2543,7 @@ export const AdminDashboard: React.FC = () => {
 
                       <div className="glass-panel p-4 rounded-2xl border bg-card/40 space-y-1">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status Koneksi</span>
-                        <h4 
+                        <h4
                           data-testid="monitor-connection-status"
                           className="text-sm font-black text-emerald-500 flex items-center gap-1.5"
                         >
@@ -2759,7 +2554,7 @@ export const AdminDashboard: React.FC = () => {
 
                       <div className="glass-panel p-4 rounded-2xl border bg-card/40 space-y-1">
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Jumlah Peserta</span>
-                        <h4 
+                        <h4
                           data-testid="monitor-participant-count"
                           className="text-sm font-black text-foreground"
                         >
@@ -2767,11 +2562,10 @@ export const AdminDashboard: React.FC = () => {
                         </h4>
                       </div>
 
-                      <div className={`glass-panel p-4 rounded-2xl border space-y-1 ${
-                        totalViolations > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-card/40'
-                      }`}>
+                      <div className={`glass-panel p-4 rounded-2xl border space-y-1 ${totalViolations > 0 ? 'bg-red-500/10 border-red-500/30' : 'bg-card/40'
+                        }`}>
                         <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Total Pelanggaran</span>
-                        <h4 
+                        <h4
                           data-testid="monitor-total-violations"
                           className={`text-sm font-black ${totalViolations > 0 ? 'text-red-500' : 'text-foreground'}`}
                         >
@@ -2789,7 +2583,7 @@ export const AdminDashboard: React.FC = () => {
                       <div data-testid="monitoring-violation-alert-panel" className="space-y-2">
                         {mergedViolations.length > 0 ? (
                           mergedViolations.map((v, idx) => (
-                            <div 
+                            <div
                               key={v.id || `viol-${idx}`}
                               data-testid={`violation-card-${v.id || v.student_id || idx}`}
                               className="glass-panel p-4 rounded-2xl border border-red-500/30 bg-red-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm hover:border-red-500/50 transition"
@@ -2799,7 +2593,7 @@ export const AdminDashboard: React.FC = () => {
                                   <span data-testid="violation-student-name" className="font-extrabold text-foreground text-sm">
                                     {v.student_name}
                                   </span>
-                                  <span 
+                                  <span
                                     data-testid="violation-status"
                                     className="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-red-500/20 text-red-500 border border-red-500/30"
                                   >
@@ -2811,7 +2605,7 @@ export const AdminDashboard: React.FC = () => {
                                 </p>
                               </div>
                               <div className="flex sm:flex-col items-end justify-between sm:justify-center gap-1 shrink-0 text-right">
-                                <span 
+                                <span
                                   data-testid="violation-count"
                                   className="text-xs font-black text-red-600 dark:text-red-400 bg-red-500/10 px-2 py-0.5 rounded-lg border border-red-500/20"
                                 >
@@ -2825,7 +2619,7 @@ export const AdminDashboard: React.FC = () => {
                             </div>
                           ))
                         ) : (
-                          <div 
+                          <div
                             data-testid="monitoring-no-violations"
                             className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 flex items-center gap-2 text-xs font-semibold"
                           >
@@ -2885,24 +2679,22 @@ export const AdminDashboard: React.FC = () => {
                             </thead>
                             <tbody className="divide-y divide-border/50 font-medium">
                               {participants.map((p) => (
-                                <tr 
-                                  key={p.id} 
+                                <tr
+                                  key={p.id}
                                   data-testid={`participant-row-${p.id}`}
-                                  className={`hover:bg-accent/40 transition ${
-                                    (p.violation_count || 0) > 0 ? 'bg-red-500/5' : ''
-                                  }`}
+                                  className={`hover:bg-accent/40 transition ${(p.violation_count || 0) > 0 ? 'bg-red-500/5' : ''
+                                    }`}
                                 >
                                   <td className="p-3 pl-4">
                                     <div className="flex items-center gap-2.5">
                                       <div className="relative">
-                                        <LazyImage 
+                                        <LazyImage
                                           src={`https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(p.display_name)}`}
                                           alt={p.display_name}
                                           className="h-8 w-8 rounded-xl bg-background border border-border"
                                         />
-                                        <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-card ${
-                                          p.is_completed ? 'bg-zinc-500' : 'bg-emerald-500 animate-pulse'
-                                        }`} />
+                                        <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-card ${p.is_completed ? 'bg-zinc-500' : 'bg-emerald-500 animate-pulse'
+                                          }`} />
                                       </div>
                                       <div>
                                         <span className="font-bold text-foreground block">{p.display_name}</span>
@@ -2913,11 +2705,10 @@ export const AdminDashboard: React.FC = () => {
                                     </div>
                                   </td>
                                   <td className="p-3">
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                      p.is_completed 
-                                        ? 'bg-zinc-500/10 text-zinc-400' 
-                                        : 'bg-emerald-500/10 text-emerald-500'
-                                    }`}>
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${p.is_completed
+                                      ? 'bg-zinc-500/10 text-zinc-400'
+                                      : 'bg-emerald-500/10 text-emerald-500'
+                                      }`}>
                                       {p.is_completed ? 'Selesai' : 'Online / Aktif'}
                                     </span>
                                   </td>
@@ -2936,7 +2727,7 @@ export const AdminDashboard: React.FC = () => {
                                   </td>
                                   <td className="p-3 pr-4 text-center">
                                     {(p.violation_count || 0) > 0 ? (
-                                      <span 
+                                      <span
                                         data-testid="participant-violation-badge"
                                         className="px-2.5 py-1 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 font-black text-[10px]"
                                       >
@@ -3073,15 +2864,14 @@ export const AdminDashboard: React.FC = () => {
                               {req.class_name ? ` • ${req.class_name}` : ''}
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${
-                                req.status === 'pending'
-                                  ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
-                                  : req.status === 'approved'
-                                    ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                                    : req.status === 'used'
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                                      : 'bg-muted text-muted-foreground border-border'
-                              }`}>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${req.status === 'pending'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                : req.status === 'approved'
+                                  ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30'
+                                  : req.status === 'used'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                    : 'bg-muted text-muted-foreground border-border'
+                                }`}>
                                 {req.status}
                               </span>
                             </td>
@@ -3133,6 +2923,6 @@ export const AdminDashboard: React.FC = () => {
           </motion.div>
         </div>
       )}
-    </div>
+    </>
   );
 };
